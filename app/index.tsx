@@ -11,6 +11,7 @@ import {
   Alert
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { API_ENDPOINTS } from '../constants/api';
 
 export default function LoginScreen() {
   const [cedula, setCedula] = useState('');
@@ -24,9 +25,8 @@ export default function LoginScreen() {
     }
 
     try {
-      const urlDeTuAPI = 'http://192.168.2.3:8000/api/v1/auth/login-movil'; 
 
-      const response = await fetch(urlDeTuAPI, {
+      const response = await fetch(API_ENDPOINTS.LOGIN, {
         method: 'POST',
         headers: {
           'Accept': 'application/json',
@@ -44,7 +44,7 @@ export default function LoginScreen() {
 
         if (response.ok && data.success) {
           router.replace({
-            pathname: '/views/dashboard',
+            pathname: '/panel/dashboard',
             params: { 
               nombre: data.user.nombre, 
               rol: data.user.rol 
@@ -100,6 +100,7 @@ export default function LoginScreen() {
             secureTextEntry={true}
             value={password}
             onChangeText={setPassword}
+            autoCapitalize="none"
           />
 
           <TouchableOpacity style={styles.button} onPress={handleLogin}>
@@ -115,7 +116,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#2563eb',
   },
   content: {
     flex: 1,
@@ -129,12 +130,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 42,
     fontWeight: 'bold',
-    color: '#38bdf8',
+    color: '#fff',
     letterSpacing: 2,
   },
   subtitle: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: '#e5e7eb',
     marginTop: 8,
     textAlign: 'center',
   },
