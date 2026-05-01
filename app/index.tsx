@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { API_ENDPOINTS } from '../constants/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function LoginScreen() {
   const [cedula, setCedula] = useState('');
@@ -40,23 +41,18 @@ export default function LoginScreen() {
 
       const data = await response.json();
 
-      if (response.ok && data.success) {
 
-        if (response.ok && data.success) {
-          router.replace({
-            pathname: '/panel/dashboard',
-            params: { 
-              nombre: data.user.nombre, 
-              rol: data.user.rol 
-            }
-          });
-          
-          console.log("Este es tu Token VIP:", data.token);
-          
-        } else {
-          Alert.alert('Acceso Denegado', data.message || 'Error al iniciar sesión.');
-        }
+      if (response.ok && data.success) {
+        await AsyncStorage.setItem('userToken', data.token);
+        router.replace({
+          pathname: '/panel/dashboard',
+          params: { 
+            nombre: data.user.nombre, 
+            rol: data.user.rol 
+          }
+        });
         
+        console.log("Este es tu Token VIP:", data.token);
         
       } else {
         Alert.alert('Acceso Denegado', data.message || 'Error al iniciar sesión.');

@@ -21,6 +21,14 @@ export default function PanelLayout() {
             title: 'Inicio', // Lo que dice en la barra superior
           }}
         />
+
+        <Drawer.Screen
+          name="motivacion" // Nombre del archivo exacto (sin el .tsx)
+          options={{
+            drawerLabel: 'Motivación', // Lo que dice en el menú lateral
+            title: 'Motivacion', // Lo que dice en la barra superior
+          }}
+        />
         
         {/* Pantalla 2: Puedes crear un archivo perfil.tsx después */}
         <Drawer.Screen
