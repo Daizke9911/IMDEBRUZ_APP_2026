@@ -1,5 +1,5 @@
 //RUTAS DEL SISTEMA
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.187.186.104/api/v1';
 
 export const API_ENDPOINTS = {
     LOGIN: `${BASE_URL}/auth/login-movil`,
@@ -9,5 +9,11 @@ export const API_ENDPOINTS = {
     
     MOTIVACION: `${BASE_URL}/enviar-motivacion`,
 
+    MOTIVACION_ESTADISTICAS: `${BASE_URL}/motivacion/atleta/estadisticas`,
+
     PERFIL: `${BASE_URL}/perfil`,
+ 
+    
+
+    FRASE_ALEATORIA: `${BASE_URL}/api/frase-aleatoria`,
 };
