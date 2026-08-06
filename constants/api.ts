@@ -1,19 +1,18 @@
 //RUTAS DEL SISTEMA
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.187.186.104/api/v1';
+const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || "http://192.168.2.5:8000/api/v1";
 
 export const API_ENDPOINTS = {
-    LOGIN: `${BASE_URL}/auth/login-movil`,
-    LOGOUT: `${BASE_URL}/auth/logout-movil`,
+  LOGIN: `${BASE_URL}/auth/login-movil`,
+  LOGOUT: `${BASE_URL}/auth/logout-movil`,
 
-    DASHBOARD: `${BASE_URL}/dashboard`,
-    
-    MOTIVACION: `${BASE_URL}/enviar-motivacion`,
+  DASHBOARD: `${BASE_URL}/dashboard`,
 
-    MOTIVACION_ESTADISTICAS: `${BASE_URL}/motivacion/atleta/estadisticas`,
+  MOTIVACION: `${BASE_URL}/enviar-motivacion`,
 
-    PERFIL: `${BASE_URL}/perfil`,
- 
-    
+  MOTIVACION_ESTADISTICAS: `${BASE_URL}/motivacion/atleta/estadisticas`,
 
-    FRASE_ALEATORIA: `${BASE_URL}/api/frase-aleatoria`,
+  PERFIL: `${BASE_URL}/perfil`,
+
+  FRASE_ALEATORIA: `${BASE_URL}/api/frase-aleatoria`,
 };
