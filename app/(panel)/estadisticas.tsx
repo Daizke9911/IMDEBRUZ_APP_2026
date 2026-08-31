@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,20 +10,38 @@ import {
   View,
 } from "react-native";
 import ConfettiCannon from "react-native-confetti-cannon";
-import { API_ENDPOINTS } from "../../constants/api";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { MotivacionService } from "@/services/motivacion.service";
+
+interface RegistroHistorial {
+  id?: number;
+  nivel_id?: number;
+  nivel_animo?: number;
+  comentario?: string;
+  comentarios?: string;
+  created_at: string;
+}
+
+interface ResumenEstadisticas {
+  racha?: number;
+  total_reportes?: number;
+  promedio?: number;
+}
 
 export default function EstadisticasAtletaScreen() {
   const [loading, setLoading] = useState(true);
-  const [historial, setHistorial] = useState([]);
-  const [resumen, setResumen] = useState(null);
+  const [historial, setHistorial] = useState<RegistroHistorial[]>([]);
+  const [resumen, setResumen] = useState<ResumenEstadisticas | null>(null);
 
-  // Estado para controlar el filtro del historial ('todos', 'semana', 'mes')
-  const [filtroHistorial, setFiltroHistorial] = useState("todos");
+  // Filtro del historial ('todos', 'semana', 'mes')
+  const [filtroHistorial, setFiltroHistorial] = useState<
+    "todos" | "semana" | "mes"
+  >("todos");
 
-  // Estado para controlar la visibilidad del modal de regalo
+  // Control de modal de recompensa
   const [modalVisible, setModalVisible] = useState(false);
 
-  const confettiRef = useRef(null);
+  const confettiRef = useRef<any>(null);
 
   useEffect(() => {
     cargarEstadisticas();
@@ -32,48 +49,26 @@ export default function EstadisticasAtletaScreen() {
 
   const cargarEstadisticas = async () => {
     try {
-      const token = await AsyncStorage.getItem("userToken");
-      const personaId = (await AsyncStorage.getItem("persona_id")) || 1;
+      const personaId = await AsyncStorage.getItem("persona_id");
 
-      const response = await fetch(
-        `${API_ENDPOINTS.MOTIVACION_ESTADISTICAS}?persona_id=${personaId}`,
-        {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
+      const data = await MotivacionService.getEstadisticasAtleta({
+        persona_id: personaId ? parseInt(personaId, 10) : undefined,
+      });
 
-      const textoRespuesta = await response.text();
-
-      try {
-        const data = JSON.parse(textoRespuesta);
-        if (response.ok) {
-          setHistorial(data.historial || []);
-          setResumen(data.resumen || null);
-        } else {
-          console.error("Error del servidor:", data);
-        }
-      } catch (e) {
-        console.error(
-          "El servidor devolvió HTML en vez de JSON:",
-          textoRespuesta,
-        );
-        Alert.alert(
-          "Error",
-          "No se pudo conectar con el servidor correctamente.",
-        );
-      }
-    } catch (error) {
-      console.error("Error de red al cargar estadísticas:", error);
+      setHistorial(data.historial || []);
+      setResumen(data.resumen || null);
+    } catch (error: any) {
+      console.error("Error al cargar estadísticas:", error);
+      const mensaje =
+        error.response?.data?.message ||
+        "No se pudo conectar con el servidor correctamente.";
+      Alert.alert("Error", mensaje);
     } finally {
       setLoading(false);
     }
   };
 
-  const obtenerEstiloAnimo = (nivel) => {
+  const obtenerEstiloAnimo = (nivel?: number) => {
     switch (nivel) {
       case 5:
         return {
@@ -138,7 +133,7 @@ export default function EstadisticasAtletaScreen() {
     }
   };
 
-  const formatearFechaCorta = (fechaString) => {
+  const formatearFechaCorta = (fechaString?: string) => {
     if (!fechaString) return "";
     const fecha = new Date(fechaString);
     const dia = fecha.getDate().toString().padStart(2, "0");
@@ -146,7 +141,7 @@ export default function EstadisticasAtletaScreen() {
     return `${dia}/${mes}`;
   };
 
-  const calcularRacha = (listaHistorial) => {
+  const calcularRacha = (listaHistorial: RegistroHistorial[]) => {
     if (!listaHistorial || listaHistorial.length === 0) return 0;
 
     if (resumen && typeof resumen.racha === "number") {
@@ -154,10 +149,11 @@ export default function EstadisticasAtletaScreen() {
     }
 
     let racha = 0;
-    let fechaAnterior = null;
+    let fechaAnterior: Date | null = null;
 
     const ordenados = [...listaHistorial].sort(
-      (a, b) => new Date(b.created_at) - new Date(a.created_at),
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
 
     for (let i = 0; i < ordenados.length; i++) {
@@ -167,7 +163,8 @@ export default function EstadisticasAtletaScreen() {
       } else {
         const actual = new Date(ordenados[i].created_at);
         const diferenciaDias = Math.round(
-          (fechaAnterior - actual) / (1000 * 60 * 60 * 24),
+          ((fechaAnterior?.getTime() || 0) - actual.getTime()) /
+            (1000 * 60 * 60 * 24),
         );
 
         if (diferenciaDias === 1) {
@@ -183,14 +180,14 @@ export default function EstadisticasAtletaScreen() {
     return racha;
   };
 
-  // --- Lógica de Comparativa Semanal (Semana Actual vs Semana Anterior) ---
   const calcularComparativaSemanal = () => {
-    if (!historial || historial.length === 0)
-      return { diferencia: 0, subio: true };
+    if (!historial || historial.length === 0) {
+      return { diferencia: 0, subio: true, sinDatos: true };
+    }
 
     const ahora = new Date();
     const inicioSemanaActual = new Date(ahora);
-    inicioSemanaActual.setDate(ahora.getDate() - ahora.getDay()); // Domingo o inicio de semana
+    inicioSemanaActual.setDate(ahora.getDate() - ahora.getDay());
     inicioSemanaActual.setHours(0, 0, 0, 0);
 
     const inicioSemanaAnterior = new Date(inicioSemanaActual);
@@ -208,7 +205,7 @@ export default function EstadisticasAtletaScreen() {
       return fecha >= inicioSemanaAnterior && fecha < finSemanaAnterior;
     });
 
-    const calcularPromedio = (lista) => {
+    const calcularPromedio = (lista: RegistroHistorial[]) => {
       if (lista.length === 0) return 0;
       const suma = lista.reduce((acc, item) => {
         const nivel = item.nivel_id || item.nivel_animo || 3;
@@ -220,9 +217,9 @@ export default function EstadisticasAtletaScreen() {
     const promActual = calcularPromedio(registrosSemanaActual);
     const promAnterior = calcularPromedio(registrosSemanaAnterior);
 
-    // Si no hay registros la semana pasada, usamos el general o 0 de diferencia
-    if (registrosSemanaAnterior.length === 0)
+    if (registrosSemanaAnterior.length === 0) {
       return { diferencia: 0, subio: true, sinDatos: true };
+    }
 
     const diferencia = promActual - promAnterior;
     return {
@@ -232,7 +229,6 @@ export default function EstadisticasAtletaScreen() {
     };
   };
 
-  // --- Lógica de Filtrado del Historial ---
   const obtenerHistorialFiltrado = () => {
     if (!historial) return [];
     const ahora = new Date();
@@ -253,7 +249,7 @@ export default function EstadisticasAtletaScreen() {
         );
       });
     }
-    return historial; // 'todos'
+    return historial;
   };
 
   if (loading) {
@@ -265,8 +261,7 @@ export default function EstadisticasAtletaScreen() {
   }
 
   const ultimosReportes = [...historial].slice(0, 7).reverse();
-  const MODO_PRUEBA_10_DIAS = false;
-  const rachaDias = MODO_PRUEBA_10_DIAS ? 10 : calcularRacha(historial);
+  const rachaDias = calcularRacha(historial);
 
   const promedioRendimiento =
     ultimosReportes.length > 0
@@ -356,7 +351,7 @@ export default function EstadisticasAtletaScreen() {
                         style={[
                           styles.barraVertical,
                           {
-                            height: estilo.altura,
+                            height: estilo.altura as any,
                             backgroundColor: estilo.barColor,
                           },
                         ]}
@@ -370,7 +365,6 @@ export default function EstadisticasAtletaScreen() {
           </View>
         )}
 
-        {/* --- Indicador de Comparativa Rápida (Semana actual vs Anterior) --- */}
         {!comparativa.sinDatos && (
           <View style={styles.comparativaContainer}>
             <Text style={styles.comparativaTextoLabel}>Vs. semana pasada:</Text>
@@ -452,7 +446,6 @@ export default function EstadisticasAtletaScreen() {
         </View>
       </Modal>
 
-      {/* --- Encabezado y Selector de Filtros para el Historial --- */}
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>Historial Reciente</Text>
         <View style={styles.filtroContainer}>
@@ -537,7 +530,10 @@ export default function EstadisticasAtletaScreen() {
                   <View
                     style={[
                       styles.barraLlenaMini,
-                      { width: porcentaje, backgroundColor: estilo.barColor },
+                      {
+                        width: porcentaje as any,
+                        backgroundColor: estilo.barColor,
+                      },
                     ]}
                   />
                 </View>

@@ -1,28 +1,30 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Speech from "expo-speech";
 import React, { useState } from "react";
 import {
   Alert,
   Modal,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  ScrollView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import ConfettiCannon from "react-native-confetti-cannon";
-import FraseAtleta from "../../components/FraseAtleta";
-import { API_ENDPOINTS } from "../../constants/api";
-// 1. Importamos useRouter de expo-router
+import * as Speech from "expo-speech";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export default function App() {
-  // 2. Declaramos el router aquí adentro
-  const router = useRouter();
+import FraseAtleta from "@/components/FraseAtleta";
+import EstadisticasMotivacionView from "@/components/atleta/EstadisticasMotivacionView";
+import { MotivacionService } from "@/services/motivacion.service";
 
-  const [nivel, setNivel] = useState(null);
+export default function MotivacionScreen() {
+  const [subPestana, setSubPestana] = useState<"registro" | "estadisticas">(
+    "registro",
+  );
+
+  const [nivel, setNivel] = useState<number | null>(null);
   const [comentario, setComentario] = useState("");
   const [lanzarConfeti, setLanzarConfeti] = useState(false);
   const [colorFondo, setColorFondo] = useState("#1e3a8a");
@@ -32,7 +34,7 @@ export default function App() {
   // Estados para el Cofre
   const [showCofre, setShowCofre] = useState(false);
   const [etapaCofre, setEtapaCofre] = useState(1);
-  const [nombreAtleta, setNombreAtleta] = useState("Francis");
+  const [nombreAtleta, setNombreAtleta] = useState("Atleta");
 
   // Estado para el Silenciador
   const [isMuted, setIsMuted] = useState(false);
@@ -45,7 +47,7 @@ export default function App() {
     { id: 5, icon: "🤩", label: "Excelente", porcentaje: "100%" },
   ];
 
-  const paletaPorAnimo = {
+  const paletaPorAnimo: Record<number, { fondo: string; boton: string }> = {
     1: { fondo: "#fecaca", boton: "#dc2626" },
     2: { fondo: "#fed7aa", boton: "#ea580c" },
     3: { fondo: "#1e3a8a", boton: "#1e3a8a" },
@@ -53,7 +55,7 @@ export default function App() {
     5: { fondo: "#6ee7b7", boton: "#064e3b" },
   };
 
-  const hablarMotivacion = (id) => {
+  const hablarMotivacion = (id: number) => {
     if (isMuted) {
       Speech.stop();
       return;
@@ -82,7 +84,12 @@ export default function App() {
     Speech.speak(mensaje, { language: "es-ES", pitch: 1.1, rate: 0.95 });
   };
 
-  const seleccionarEstado = (item) => {
+  const seleccionarEstado = (item: {
+    id: number;
+    icon: string;
+    label: string;
+    porcentaje: string;
+  }) => {
     setNivel(item.id);
     const paleta = paletaPorAnimo[item.id] || paletaPorAnimo[3];
     setColorFondo(paleta.fondo);
@@ -107,45 +114,44 @@ export default function App() {
       Alert.alert("Atención", "Por favor, selecciona cómo te sientes hoy.");
       return;
     }
+
     const emojiSeleccionado = emojis.find((e) => e.id === nivel);
+
     try {
-      const token = await AsyncStorage.getItem("userToken");
       const personaId = await AsyncStorage.getItem("persona_id");
 
-      const response = await fetch(API_ENDPOINTS.MOTIVACION, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          persona_id: personaId ? parseInt(personaId) : 1,
-          nivel_animo: nivel,
-          nivel_id: nivel,
-          nivel_label: emojiSeleccionado.label,
-          comentario: comentario,
-        }),
+      await MotivacionService.enviarMotivacion({
+        persona_id: personaId ? parseInt(personaId, 10) : undefined,
+        nivel_animo: nivel,
+        nivel_id: nivel,
+        nivel_label: emojiSeleccionado?.label,
+        comentario: comentario,
       });
 
-      if (response.ok) {
-        Alert.alert("¡Enviado!", "Tu reporte ha sido guardado.");
-        setNivel(null);
-        setComentario("");
-        setProgreso("0%");
-        setColorFondo("#1e3a8a");
-        setColorBoton("#1e3a8a");
-        Speech.stop();
-      } else {
-        Alert.alert("Error", "No se pudo guardar el reporte en el servidor.");
-      }
-    } catch (error) {
-      Alert.alert("Error de Conexión", "Verifica el servidor Artisan.");
+      Alert.alert("¡Enviado!", "Tu reporte ha sido guardado.");
+      setNivel(null);
+      setComentario("");
+      setProgreso("0%");
+      setColorFondo("#1e3a8a");
+      setColorBoton("#1e3a8a");
+      Speech.stop();
+      setSubPestana("estadisticas");
+    } catch (error: any) {
+      console.error(error);
+      const mensaje =
+        error.response?.data?.message ||
+        "No se pudo guardar el reporte en el servidor.";
+      Alert.alert("Error", mensaje);
     }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colorFondo }]}>
+    <SafeAreaView
+      style={[
+        styles.container,
+        { backgroundColor: subPestana === "registro" ? colorFondo : "#f8fafc" },
+      ]}
+    >
       {lanzarConfeti && (
         <View style={styles.confettiOverlay}>
           <ConfettiCannon
@@ -193,81 +199,145 @@ export default function App() {
         </View>
       </Modal>
 
-      <FraseAtleta />
-
-      <View style={styles.termometroContenedor}>
-        <Text style={styles.textoTermometro}>Energía: {progreso}</Text>
-        <View style={styles.barraVacia}>
-          <View
-            style={[
-              styles.barraLlena,
-              {
-                width: progreso,
-                backgroundColor: nivel === 5 ? "#FFD700" : "#4ade80",
-              },
-            ]}
+      {/* SELECTOR ENTRE REGISTRAR HOY Y ESTADÍSTICAS */}
+      <View style={styles.toggleContainer}>
+        <TouchableOpacity
+          style={[
+            styles.toggleBtn,
+            subPestana === "registro" && styles.toggleBtnActive,
+          ]}
+          onPress={() => setSubPestana("registro")}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="sparkles"
+            size={16}
+            color={subPestana === "registro" ? "#ffffff" : "#64748b"}
           />
-        </View>
-      </View>
-
-      <View style={styles.card}>
-        <View style={styles.headerCard}>
-          <Text style={styles.titulo}>¡Hola, Atleta! 👋</Text>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => router.push("/panel/estadisticas")}
-              style={styles.botonEstadisticas}
-            >
-              <Ionicons name="stats-chart" size={24} color="#1e3a8a" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setIsMuted(!isMuted)}
-              style={styles.botonMute}
-            >
-              <Ionicons
-                name={isMuted ? "volume-mute" : "volume-high"}
-                size={26}
-                color={isMuted ? "#ef4444" : "#1e3a8a"}
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <Text style={styles.subtitulo}>¿Cómo te sientes hoy?</Text>
-
-        <View style={styles.emojiContainer}>
-          {emojis.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              onPress={() => seleccionarEstado(item)}
-              style={[
-                styles.emojiButtonCard,
-                nivel === item.id
-                  ? styles.selectedEmojiCard
-                  : styles.inactiveEmojiCard,
-              ]}
-            >
-              <Text style={styles.emojiText}>{item.icon}</Text>
-              <Text style={styles.label}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <TextInput
-          style={styles.input}
-          placeholder="¿Algún comentario?"
-          value={comentario}
-          onChangeText={setComentario}
-          multiline
-        />
+          <Text
+            style={[
+              styles.toggleText,
+              subPestana === "registro" && styles.toggleTextActive,
+            ]}
+          >
+            Registrar Hoy
+          </Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.botonEnviar, { backgroundColor: colorBoton }]}
-          onPress={enviarDatos}
+          style={[
+            styles.toggleBtn,
+            subPestana === "estadisticas" && styles.toggleBtnActive,
+          ]}
+          onPress={() => setSubPestana("estadisticas")}
+          activeOpacity={0.8}
         >
-          <Text style={styles.textoBoton}>Enviar Motivación</Text>
+          <Ionicons
+            name="stats-chart"
+            size={16}
+            color={subPestana === "estadisticas" ? "#ffffff" : "#64748b"}
+          />
+          <Text
+            style={[
+              styles.toggleText,
+              subPestana === "estadisticas" && styles.toggleTextActive,
+            ]}
+          >
+            Estadísticas
+          </Text>
         </TouchableOpacity>
       </View>
+
+      {subPestana === "registro" ? (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <FraseAtleta />
+
+          <View style={styles.termometroContenedor}>
+            <Text style={styles.textoTermometro}>Energía: {progreso}</Text>
+            <View style={styles.barraVacia}>
+              <View
+                style={[
+                  styles.barraLlena,
+                  {
+                    width: progreso as any,
+                    backgroundColor: nivel === 5 ? "#FFD700" : "#4ade80",
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.headerCard}>
+              <Text style={styles.titulo}>¡Hola, Atleta! 👋</Text>
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  onPress={() => setSubPestana("estadisticas")}
+                  style={styles.botonEstadisticas}
+                >
+                  <Ionicons name="stats-chart" size={24} color="#1e3a8a" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setIsMuted(!isMuted)}
+                  style={styles.botonMute}
+                >
+                  <Ionicons
+                    name={isMuted ? "volume-mute" : "volume-high"}
+                    size={26}
+                    color={isMuted ? "#ef4444" : "#1e3a8a"}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text style={styles.subtitulo}>¿Cómo te sientes hoy?</Text>
+
+            <View style={styles.emojiContainer}>
+              {emojis.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => seleccionarEstado(item)}
+                  style={[
+                    styles.emojiButtonCard,
+                    nivel === item.id
+                      ? styles.selectedEmojiCard
+                      : styles.inactiveEmojiCard,
+                  ]}
+                >
+                  <Text style={styles.emojiText}>{item.icon}</Text>
+                  <Text style={styles.label}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              style={styles.input}
+              placeholder="¿Algún comentario?"
+              placeholderTextColor="#94a3b8"
+              value={comentario}
+              onChangeText={setComentario}
+              multiline
+            />
+
+            <TouchableOpacity
+              style={[styles.botonEnviar, { backgroundColor: colorBoton }]}
+              onPress={enviarDatos}
+            >
+              <Text style={styles.textoBoton}>Enviar Motivación</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContentStats}
+          showsVerticalScrollIndicator={false}
+        >
+          <EstadisticasMotivacionView />
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -275,9 +345,54 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  toggleContainer: {
+    flexDirection: "row",
+    backgroundColor: "#ffffff",
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+    width: "100%",
+  },
+  toggleBtn: {
+    flex: 1,
+    flexDirection: "row",
     justifyContent: "center",
-    padding: 20,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  toggleBtnActive: {
+    backgroundColor: "#1e3a8a",
+    shadowColor: "#1e3a8a",
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  toggleText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#64748b",
+  },
+  toggleTextActive: {
+    color: "#ffffff",
+    fontWeight: "bold",
+  },
+  scrollContent: {
+    alignItems: "center",
+    paddingBottom: 90,
+  },
+  scrollContentStats: {
+    paddingBottom: 90,
   },
   confettiOverlay: {
     position: "absolute",
@@ -393,6 +508,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 15,
     marginBottom: 20,
+    color: "#0f172a",
   },
   botonEnviar: { paddingVertical: 16, borderRadius: 12 },
   textoBoton: {
