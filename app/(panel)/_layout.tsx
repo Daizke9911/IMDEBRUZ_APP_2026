@@ -7,10 +7,10 @@ import {
   Platform,
   Animated,
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   Dimensions,
+  Image,
 } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,8 +18,64 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { useAlert } from "@/context/AlertContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+interface CustomHeaderProps {
+  title: string;
+  onOpenSettings: () => void;
+}
+
+function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(insets.top, Platform.OS === "ios" ? 44 : 20);
+
+  return (
+    <View style={styles.headerWrapper}>
+      {/* CUERPO PRINCIPAL DEL ENCABEZADO */}
+      <View style={[styles.headerBody, { paddingTop: topInset + 4 }]}>
+        <View style={styles.headerContentRow}>
+          {/* LADO IZQUIERDO (PARTE ANCHA): LOGO + TÍTULO */}
+          <View style={styles.headerLeftGroup}>
+            <View style={styles.headerLogoContainer}>
+              <Image
+                source={require("@/assets/images/olympus_logo_borde_blanco.png")}
+                style={styles.headerLogo}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={styles.headerTitleWrapper}>
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                {title}
+              </Text>
+              <Text style={styles.headerSubtitle}>IMDEBRUZ</Text>
+            </View>
+          </View>
+
+          {/* LADO DERECHO (PARTE ANGOSTA): BOTÓN ENGRANAJE */}
+          <TouchableOpacity
+            style={styles.headerGearBtn}
+            onPress={onOpenSettings}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="settings-outline" size={21} color="#0284c7" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* BORDE/LÍNEA INFERIOR DE LA CUÑA DIAGONAL */}
+      <View
+        style={[styles.headerSlopeBorder, { borderRightWidth: SCREEN_WIDTH }]}
+      />
+
+      {/* CUÑA DIAGONAL (FORMA TRIANGULAR QUE SE ENCOGE HACIA LA DERECHA) */}
+      <View
+        style={[styles.headerSlopeWedge, { borderRightWidth: SCREEN_WIDTH }]}
+      />
+    </View>
+  );
+}
 
 interface AnimatedTabItemProps {
   isFocused: boolean;
@@ -162,7 +218,6 @@ function CustomTabBar({
     }
   };
 
-  // LISTA BLANCA ESTRICTA: Solo permite los 4 botones autorizados según el rol
   const allowedRoutes = esEntrenador
     ? ["dashboard", "gestion", "progreso", "perfil"]
     : ["dashboard", "progreso", "chatbot", "perfil"];
@@ -231,29 +286,55 @@ function CustomTabBar({
 }
 
 export default function PanelLayout() {
+  const notify = useAlert();
   const router = useRouter();
   const [rolActivo, setRolActivo] = useState<string | null>(null);
+  const [rolesDisponibles, setRolesDisponibles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Estados de modales
   const [menuLateralVisible, setMenuLateralVisible] = useState(false);
   const [modalSubmenuVisible, setModalSubmenuVisible] = useState(false);
+  const [modalLogoutVisible, setModalLogoutVisible] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   const [tipoSubmenu, setTipoSubmenu] = useState<
     "gestion" | "progreso_entrenador" | "progreso_atleta" | null
   >(null);
 
   useEffect(() => {
-    const cargarRol = async () => {
+    const cargarDatos = async () => {
       try {
         const rol = await AsyncStorage.getItem("rol_activo");
         setRolActivo(rol ? rol.toLowerCase().trim() : "atleta");
+
+        const rolesStorage =
+          (await AsyncStorage.getItem("roles")) ||
+          (await AsyncStorage.getItem("user_roles"));
+
+        if (rolesStorage) {
+          try {
+            const parsed = JSON.parse(rolesStorage);
+            if (Array.isArray(parsed)) {
+              setRolesDisponibles(
+                parsed.map((r: string) => r.toLowerCase().trim()),
+              );
+            }
+          } catch {
+            setRolesDisponibles(
+              rolesStorage
+                .split(",")
+                .map((r: string) => r.toLowerCase().trim()),
+            );
+          }
+        }
       } catch {
         setRolActivo("atleta");
       } finally {
         setLoading(false);
       }
     };
-    cargarRol();
+    cargarDatos();
   }, []);
 
   const abrirSubmenu = (
@@ -263,25 +344,40 @@ export default function PanelLayout() {
     setModalSubmenuVisible(true);
   };
 
-  const handleCerrarSesion = () => {
+  const handleOpenLogout = () => {
     setMenuLateralVisible(false);
-    Alert.alert(
-      "Cerrar Sesión",
-      "¿Estás seguro de que deseas salir del sistema?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Cerrar Sesión",
-          style: "destructive",
-          onPress: async () => {
-            await SecureStore.deleteItemAsync("userToken");
-            await AsyncStorage.removeItem("userToken");
-            await AsyncStorage.removeItem("rol_activo");
-            router.replace("/(auth)/login");
-          },
-        },
-      ],
+    setTimeout(() => {
+      setModalLogoutVisible(true);
+    }, 250);
+  };
+
+  const handleConfirmLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      await SecureStore.deleteItemAsync("userToken");
+      await AsyncStorage.removeItem("userToken");
+      await AsyncStorage.removeItem("rol_activo");
+      setModalLogoutVisible(false);
+      router.replace("/(auth)/login");
+    } catch {
+      notify.error("Error", "No se pudo cerrar la sesión correctamente.");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  const handleCambiarRol = async () => {
+    const nuevoRol = esEntrenador ? "atleta" : "entrenador";
+    await AsyncStorage.setItem("rol_activo", nuevoRol);
+    setRolActivo(nuevoRol);
+    setMenuLateralVisible(false);
+
+    notify.success(
+      "Modo Actualizado",
+      `Has cambiado al panel de ${nuevoRol === "entrenador" ? "Entrenador" : "Atleta"}.`,
     );
+
+    router.replace("/(panel)/dashboard");
   };
 
   if (loading) {
@@ -293,6 +389,9 @@ export default function PanelLayout() {
   }
 
   const esEntrenador = rolActivo === "entrenador";
+  const tieneDobleRol =
+    rolesDisponibles.includes("entrenador") &&
+    rolesDisponibles.includes("atleta");
 
   return (
     <>
@@ -305,31 +404,21 @@ export default function PanelLayout() {
           />
         )}
         screenOptions={{
-          headerStyle: {
-            backgroundColor: "#ffffff",
-            elevation: 0,
-            shadowOpacity: 0,
-            borderBottomWidth: 1,
-            borderBottomColor: "#e2e8f0",
+          header: ({ options, route }) => {
+            const title =
+              options.title !== undefined
+                ? options.title
+                : String(options.tabBarLabel || route.name);
+
+            return (
+              <CustomHeader
+                title={title}
+                onOpenSettings={() => setMenuLateralVisible(true)}
+              />
+            );
           },
-          headerTitleStyle: {
-            fontWeight: "bold",
-            color: "#0f172a",
-            fontSize: 18,
-          },
-          headerTintColor: "#0284c7",
-          headerRight: () => (
-            <TouchableOpacity
-              style={styles.headerGearBtn}
-              onPress={() => setMenuLateralVisible(true)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="settings-outline" size={22} color="#0284c7" />
-            </TouchableOpacity>
-          ),
         }}
       >
-        {/* PESTAÑAS PRINCIPALES ACTIVAS */}
         <Tabs.Screen
           name="dashboard"
           options={{
@@ -372,34 +461,10 @@ export default function PanelLayout() {
           }}
         />
 
-        {/* OCULTAR RUTAS ANTIGUAS/RESIDUALES SI LOS ARCHIVOS AÚN EXISTEN EN LA CARPETA */}
-        <Tabs.Screen
-          name="motivacion"
-          options={{
-            href: null,
-          }}
-        />
-
-        <Tabs.Screen
-          name="estadisticas"
-          options={{
-            href: null,
-          }}
-        />
-
-        <Tabs.Screen
-          name="evaluaciones"
-          options={{
-            href: null,
-          }}
-        />
-
-        <Tabs.Screen
-          name="atletas"
-          options={{
-            href: null,
-          }}
-        />
+        <Tabs.Screen name="motivacion" options={{ href: null }} />
+        <Tabs.Screen name="estadisticas" options={{ href: null }} />
+        <Tabs.Screen name="evaluaciones" options={{ href: null }} />
+        <Tabs.Screen name="atletas" options={{ href: null }} />
       </Tabs>
 
       {/* MODAL INFERIOR: SUBMENÚS FLOTANTES */}
@@ -420,7 +485,6 @@ export default function PanelLayout() {
           >
             <View style={styles.sheetHandle} />
 
-            {/* SUBMENÚ: GESTIÓN (ENTRENADOR) */}
             {tipoSubmenu === "gestion" && (
               <>
                 <Text style={styles.sheetTitle}>Módulo de Gestión</Text>
@@ -584,7 +648,6 @@ export default function PanelLayout() {
               </>
             )}
 
-            {/* SUBMENÚ: PROGRESO (ENTRENADOR) */}
             {tipoSubmenu === "progreso_entrenador" && (
               <>
                 <Text style={styles.sheetTitle}>Progreso y Rendimiento</Text>
@@ -690,7 +753,6 @@ export default function PanelLayout() {
               </>
             )}
 
-            {/* SUBMENÚ: PROGRESO (ATLETA) */}
             {tipoSubmenu === "progreso_atleta" && (
               <>
                 <Text style={styles.sheetTitle}>Mi Progreso Deportivo</Text>
@@ -851,6 +913,39 @@ export default function PanelLayout() {
             </View>
 
             <ScrollView style={styles.drawerContent}>
+              {tieneDobleRol && (
+                <TouchableOpacity
+                  style={[styles.drawerItem, styles.drawerItemSwitchRole]}
+                  onPress={handleCambiarRol}
+                  activeOpacity={0.75}
+                >
+                  <View
+                    style={[
+                      styles.drawerIconCircle,
+                      {
+                        backgroundColor: esEntrenador ? "#eff6ff" : "#f0fdf4",
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="swap-horizontal-outline"
+                      size={20}
+                      color={esEntrenador ? "#0284c7" : "#16a34a"}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.drawerItemText}>
+                      {esEntrenador ? "Modo Atleta" : "Modo Entrenador"}
+                    </Text>
+                    <Text style={styles.drawerItemSubtext}>
+                      {esEntrenador
+                        ? "Cambiar a interfaz de atleta"
+                        : "Cambiar a interfaz técnica"}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
@@ -877,9 +972,9 @@ export default function PanelLayout() {
                 style={styles.drawerItem}
                 onPress={() => {
                   setMenuLateralVisible(false);
-                  Alert.alert(
-                    "IMDEBRUZ",
-                    "Versión 1.0.0 (Olympus 2026)\n\nInstituto Municipal de Deporte de Bruzual.\nPlataforma de alto rendimiento.",
+                  notify.info(
+                    "IMDEBRUZ - Olympus 2026",
+                    "Instituto Municipal de Deporte de Bruzual. Plataforma de alto rendimiento deportivo (v1.0.0).",
                   );
                 }}
               >
@@ -902,7 +997,7 @@ export default function PanelLayout() {
 
               <TouchableOpacity
                 style={[styles.drawerItem, styles.drawerItemLogout]}
-                onPress={handleCerrarSesion}
+                onPress={handleOpenLogout}
               >
                 <View
                   style={[
@@ -924,18 +1019,155 @@ export default function PanelLayout() {
           </View>
         </View>
       </Modal>
+
+      {/* MODAL PERSONALIZADO: CONFIRMACIÓN DE CERRAR SESIÓN */}
+      <Modal
+        visible={modalLogoutVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isLoggingOut) setModalLogoutVisible(false);
+        }}
+      >
+        <View style={styles.logoutModalOverlay}>
+          <TouchableOpacity
+            style={styles.logoutModalBackdrop}
+            activeOpacity={1}
+            onPress={() => {
+              if (!isLoggingOut) setModalLogoutVisible(false);
+            }}
+          />
+
+          <View style={styles.logoutCard}>
+            <View style={styles.logoutIconBadge}>
+              <Ionicons name="log-out-outline" size={30} color="#ef4444" />
+            </View>
+
+            <Text style={styles.logoutTitle}>¿Cerrar Sesión?</Text>
+            <Text style={styles.logoutMessage}>
+              Estás a punto de salir de tu cuenta. Tendrás que ingresar tus
+              credenciales nuevamente para volver al sistema.
+            </Text>
+
+            <View style={styles.logoutActionButtons}>
+              <TouchableOpacity
+                style={[
+                  styles.logoutBtn,
+                  styles.logoutCancelBtn,
+                  isLoggingOut && { opacity: 0.6 },
+                ]}
+                activeOpacity={0.7}
+                disabled={isLoggingOut}
+                onPress={() => setModalLogoutVisible(false)}
+              >
+                <Text style={styles.logoutCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.logoutBtn,
+                  styles.logoutConfirmBtn,
+                  isLoggingOut && { opacity: 0.7 },
+                ]}
+                activeOpacity={0.8}
+                disabled={isLoggingOut}
+                onPress={handleConfirmLogout}
+              >
+                {isLoggingOut ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.logoutConfirmText}>Cerrar Sesión</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  headerWrapper: {
+    backgroundColor: "transparent",
+    zIndex: 10,
+    position: "relative",
+    shadowColor: "#0284c7",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  headerBody: {
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 16,
+  },
+  headerContentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  headerLeftGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  headerLogoContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: "#f0f9ff",
+    borderWidth: 1,
+    borderColor: "#bae6fd",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 1,
+  },
+  headerLogo: {
+    width: "100%",
+    height: "100%",
+  },
+  headerTitleWrapper: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "bold",
+    color: "#0f172a",
+    letterSpacing: -0.2,
+  },
+  headerSubtitle: {
+    fontSize: 9.5,
+    fontWeight: "700",
+    color: "#0284c7",
+    letterSpacing: 0.8,
+  },
   headerGearBtn: {
-    marginRight: 16,
     padding: 7,
     borderRadius: 8,
     backgroundColor: "#f0f9ff",
     borderWidth: 1,
     borderColor: "#bae6fd",
+    marginLeft: 10,
+  },
+  headerSlopeBorder: {
+    position: "absolute",
+    bottom: -1.5,
+    left: 0,
+    width: 0,
+    height: 0,
+    borderTopWidth: 19.5,
+    borderTopColor: "#e2e8f0",
+    borderRightColor: "transparent",
+    zIndex: -1,
+  },
+  headerSlopeWedge: {
+    width: 0,
+    height: 0,
+    borderTopWidth: 18,
+    borderTopColor: "#ffffff",
+    borderRightColor: "transparent",
   },
   tabBarContainer: {
     flexDirection: "row",
@@ -1139,6 +1371,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 6,
   },
+  drawerItemSwitchRole: {
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    marginBottom: 10,
+  },
   drawerItemLogout: {
     marginTop: 4,
   },
@@ -1154,6 +1392,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: "#334155",
+  },
+  drawerItemSubtext: {
+    fontSize: 11,
+    color: "#94a3b8",
+    marginTop: 1,
   },
   drawerDivider: {
     height: 1,
@@ -1171,5 +1414,86 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#94a3b8",
     letterSpacing: 1,
+  },
+  logoutModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+  },
+  logoutModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  logoutCard: {
+    width: "100%",
+    maxWidth: 330,
+    backgroundColor: "#ffffff",
+    borderRadius: 22,
+    padding: 24,
+    alignItems: "center",
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 12,
+  },
+  logoutIconBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#fef2f2",
+    borderWidth: 1,
+    borderColor: "#fee2e2",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  logoutTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0f172a",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+  logoutMessage: {
+    fontSize: 13,
+    color: "#64748b",
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 20,
+  },
+  logoutActionButtons: {
+    flexDirection: "row",
+    gap: 10,
+    width: "100%",
+  },
+  logoutBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoutCancelBtn: {
+    backgroundColor: "#f1f5f9",
+  },
+  logoutCancelText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#475569",
+  },
+  logoutConfirmBtn: {
+    backgroundColor: "#ef4444",
+    shadowColor: "#ef4444",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  logoutConfirmText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#ffffff",
   },
 });

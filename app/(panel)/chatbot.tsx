@@ -1,10 +1,14 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 export default function ChatBotScreen() {
   return (
     <View style={styles.container}>
+      {/* MARCA DE AGUA EN EL FONDO */}
+      <BackgroundWatermark opacity={0.06} />
+
       <View style={styles.iconCircle}>
         <Ionicons
           name="chatbubble-ellipses-outline"
@@ -28,6 +32,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
+    position: "relative",
   },
   iconCircle: {
     width: 80,

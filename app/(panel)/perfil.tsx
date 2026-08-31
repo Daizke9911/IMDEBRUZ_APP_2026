@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Switch,
-  Alert,
-  ScrollView,
-  Platform,
-} from "react-native";
+import { View, Text, StyleSheet, Switch, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BiometriaHelper } from "@/utils/biometria";
+import { useAlert } from "@/context/AlertContext";
+import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 export default function PerfilScreen() {
+  const notify = useAlert();
   const [biometriaActiva, setBiometriaActiva] = useState(false);
   const [hardwareDisponible, setHardwareDisponible] = useState(false);
 
@@ -32,7 +27,7 @@ export default function PerfilScreen() {
       // Activar biometría
       const tokenActual = await SecureStore.getItemAsync("userToken");
       if (!tokenActual) {
-        Alert.alert("Error", "No se detectó un token de sesión válido.");
+        notify.error("Error", "No se detectó un token de sesión válido.");
         return;
       }
 
@@ -44,46 +39,61 @@ export default function PerfilScreen() {
         await SecureStore.setItemAsync("biometric_token", tokenActual);
         await AsyncStorage.setItem("biometria_preguntada", "true");
         setBiometriaActiva(true);
-        Alert.alert("Éxito", "Acceso biométrico activado correctamente.");
+        notify.success(
+          "¡Acceso Biométrico Activo!",
+          "Ahora puedes ingresar rápidamente con tu huella o rostro.",
+        );
       }
     } else {
       // Desactivar biometría
       await SecureStore.deleteItemAsync("biometric_token");
       setBiometriaActiva(false);
-      Alert.alert("Desactivado", "Se ha removido el acceso biométrico.");
+      notify.info(
+        "Biometría Desactivada",
+        "Se ha deshabilitado el acceso rápido en este dispositivo.",
+      );
     }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionTitle}>Seguridad y Acceso</Text>
+    <View style={styles.container}>
+      {/* MARCA DE AGUA EN EL FONDO */}
+      <BackgroundWatermark opacity={0.06} />
 
-      <View style={styles.card}>
-        <View style={styles.optionRow}>
-          <View style={styles.optionInfo}>
-            <View style={styles.iconCircle}>
-              <Ionicons name="finger-print" size={22} color="#0284c7" />
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.sectionTitle}>Seguridad y Acceso</Text>
+
+        <View style={styles.card}>
+          <View style={styles.optionRow}>
+            <View style={styles.optionInfo}>
+              <View style={styles.iconCircle}>
+                <Ionicons name="finger-print" size={22} color="#0284c7" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.optionTitle}>Acceso Biométrico</Text>
+                <Text style={styles.optionSub}>
+                  {hardwareDisponible
+                    ? "Iniciar sesión con huella o rostro"
+                    : "Hardware no disponible en el dispositivo"}
+                </Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.optionTitle}>Acceso Biométrico</Text>
-              <Text style={styles.optionSub}>
-                {hardwareDisponible
-                  ? "Iniciar sesión con huella o rostro"
-                  : "Hardware no disponible en el dispositivo"}
-              </Text>
-            </View>
+
+            <Switch
+              value={biometriaActiva}
+              onValueChange={toggleBiometria}
+              disabled={!hardwareDisponible}
+              trackColor={{ false: "#cbd5e1", true: "#bae6fd" }}
+              thumbColor={biometriaActiva ? "#0284c7" : "#f1f5f9"}
+            />
           </View>
-
-          <Switch
-            value={biometriaActiva}
-            onValueChange={toggleBiometria}
-            disabled={!hardwareDisponible}
-            trackColor={{ false: "#cbd5e1", true: "#bae6fd" }}
-            thumbColor={biometriaActiva ? "#0284c7" : "#f1f5f9"}
-          />
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -91,10 +101,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f8fafc",
+    position: "relative",
+  },
+  scrollArea: {
+    flex: 1,
+    backgroundColor: "transparent",
   },
   content: {
     padding: 20,
-    paddingBottom: 90,
+    paddingBottom: 95,
   },
   sectionTitle: {
     fontSize: 15,
@@ -108,6 +123,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e2e8f0",
     padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   optionRow: {
     flexDirection: "row",
@@ -119,6 +139,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     flex: 1,
+    paddingRight: 8,
   },
   iconCircle: {
     width: 40,
@@ -137,6 +158,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#64748b",
     marginTop: 2,
-    maxWidth: 200,
   },
 });

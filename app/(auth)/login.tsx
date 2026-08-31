@@ -7,7 +7,6 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
   Modal,
   ScrollView,
@@ -24,8 +23,12 @@ import * as SecureStore from "expo-secure-store";
 import { AuthService } from "@/services/auth.service";
 import { AuthResponse } from "@/types/api";
 import { BiometriaHelper } from "@/utils/biometria";
+import { useAlert } from "@/context/AlertContext";
 
 export default function LoginScreen() {
+  const notify = useAlert();
+  const router = useRouter();
+
   const [cedula, setCedula] = useState("");
   const [password, setPassword] = useState("");
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -36,8 +39,6 @@ export default function LoginScreen() {
   const [modalRolesVisible, setModalRolesVisible] = useState(false);
   const [modalInfoVisible, setModalInfoVisible] = useState(false);
   const [authDataTemp, setAuthDataTemp] = useState<AuthResponse | null>(null);
-
-  const router = useRouter();
 
   // Verificar si hay token biométrico activo en el teléfono
   const verificarBiometria = async () => {
@@ -56,10 +57,10 @@ export default function LoginScreen() {
       if (compatible) {
         await Linking.openURL(url);
       } else {
-        Alert.alert("Aviso", "No se pudo abrir el enlace seleccionado.");
+        notify.warning("Aviso", "No se pudo abrir el enlace seleccionado.");
       }
     } catch {
-      Alert.alert("Error", "Ocurrió un inconveniente al abrir la red social.");
+      notify.error("Error", "Ocurrió un inconveniente al abrir la red social.");
     }
   };
 
@@ -85,6 +86,14 @@ export default function LoginScreen() {
         await AsyncStorage.setItem("userToken", data.token);
       }
 
+      // Persistencia de la lista de roles del usuario para el conmutador de interfaz
+      if (data.user?.roles) {
+        const rolesList = data.user.roles.map((r: string) =>
+          r.toLowerCase().trim(),
+        );
+        await AsyncStorage.setItem("roles", JSON.stringify(rolesList));
+      }
+
       if (data.persona) {
         await AsyncStorage.setItem("persona_id", data.persona.id.toString());
         await AsyncStorage.setItem(
@@ -100,48 +109,41 @@ export default function LoginScreen() {
       await AsyncStorage.setItem("rol_activo", rolSeleccionado);
       setModalRolesVisible(false);
 
-      // Verificaciones para la consulta única
+      // Verificaciones para la consulta única de biometría
       const yaPreguntado = await AsyncStorage.getItem("biometria_preguntada");
       const esCompatible = await BiometriaHelper.esCompatible();
       const tokenBiometrico = await SecureStore.getItemAsync("biometric_token");
 
-      // Solo se pregunta si el dispositivo es compatible, no tiene token y NUNCA se le ha preguntado
       if (esCompatible && !tokenBiometrico && !yaPreguntado && data.token) {
-        // Marcamos inmediatamente como preguntado para que no vuelva a salir
         await AsyncStorage.setItem("biometria_preguntada", "true");
 
-        Alert.alert(
-          "Acceso Biométrico",
-          "¿Deseas activar el acceso con huella o rostro para futuros inicios de sesión?",
-          [
-            {
-              text: "Ahora no",
-              style: "cancel",
-              onPress: () => navegarAlDashboard(data, rolSeleccionado),
-            },
-            {
-              text: "Activar",
-              onPress: async () => {
-                const confirmado = await BiometriaHelper.autenticar(
-                  "Confirma tu huella o rostro para activar el acceso rápido",
-                );
-                if (confirmado) {
-                  await SecureStore.setItemAsync(
-                    "biometric_token",
-                    data.token!,
-                  );
-                  setSoportaBiometria(true);
-                }
-                navegarAlDashboard(data, rolSeleccionado);
-              },
-            },
-          ],
-        );
+        notify.showConfirm({
+          title: "Acceso Biométrico",
+          message:
+            "¿Deseas activar el acceso con huella o rostro para entrar más rápido en tus próximos inicios de sesión?",
+          cancelText: "Ahora no",
+          confirmText: "Activar",
+          onCancel: () => navegarAlDashboard(data, rolSeleccionado),
+          onConfirm: async () => {
+            const confirmado = await BiometriaHelper.autenticar(
+              "Confirma tu huella o rostro para activar el acceso rápido",
+            );
+            if (confirmado) {
+              await SecureStore.setItemAsync("biometric_token", data.token!);
+              setSoportaBiometria(true);
+              notify.success(
+                "¡Biometría Activada!",
+                "Acceso rápido habilitado.",
+              );
+            }
+            navegarAlDashboard(data, rolSeleccionado);
+          },
+        });
       } else {
         navegarAlDashboard(data, rolSeleccionado);
       }
     } catch (error) {
-      Alert.alert("Error", "Ocurrió un error al guardar la sesión.");
+      notify.error("Error", "Ocurrió un error al guardar la sesión.");
     }
   };
 
@@ -156,12 +158,11 @@ export default function LoginScreen() {
     try {
       const tokenBiometrico = await SecureStore.getItemAsync("biometric_token");
       if (!tokenBiometrico) {
-        Alert.alert("Error", "No hay credenciales biométricas registradas.");
+        notify.error("Error", "No hay credenciales biométricas registradas.");
         setSoportaBiometria(false);
         return;
       }
 
-      // Se reactiva el token de sesión
       await SecureStore.setItemAsync("userToken", tokenBiometrico);
       await AsyncStorage.setItem("userToken", tokenBiometrico);
 
@@ -209,11 +210,11 @@ export default function LoginScreen() {
         return;
       }
 
-      Alert.alert("Acceso Denegado", "Tu cuenta no posee permisos válidos.");
+      notify.error("Acceso Denegado", "Tu cuenta no posee permisos válidos.");
     } catch (error) {
-      Alert.alert(
-        "Sesión expirada",
-        "Tu sesión ha caducado. Por favor, ingresa con tu cédula y contraseña.",
+      notify.warning(
+        "Sesión Expirada",
+        "Tu sesión ha caducado. Ingresa con tu cédula y contraseña.",
       );
       await SecureStore.deleteItemAsync("biometric_token");
       await SecureStore.deleteItemAsync("userToken");
@@ -225,7 +226,10 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!cedula.trim() || !password.trim()) {
-      Alert.alert("Error", "Por favor, ingresa tu cédula y contraseña.");
+      notify.warning(
+        "Datos Incompletos",
+        "Por favor ingresa tu cédula y contraseña.",
+      );
       return;
     }
 
@@ -267,7 +271,7 @@ export default function LoginScreen() {
         return;
       }
 
-      Alert.alert(
+      notify.error(
         "Acceso Denegado",
         "Tu cuenta no posee permisos de atleta o entrenador para la app móvil.",
       );
@@ -279,7 +283,7 @@ export default function LoginScreen() {
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
-      Alert.alert("Error de Acceso", errorMessage);
+      notify.error("Error de Acceso", errorMessage);
     } finally {
       setLoading(false);
     }
@@ -380,12 +384,7 @@ export default function LoginScreen() {
               <View style={styles.bottomContainer}>
                 <TouchableOpacity
                   style={styles.bottomOption}
-                  onPress={() =>
-                    Alert.alert(
-                      "Recuperar Contraseña",
-                      "Por seguridad institucional, acércate a la coordinación de IMDEBRUZ o comunícate con tu administrador asignado para el restablecimiento de tu clave.",
-                    )
-                  }
+                  onPress={() => router.push("/(auth)/recuperar-clave")}
                 >
                   <Ionicons name="key-outline" size={16} color="#0369a1" />
                   <Text style={styles.bottomOptionText}>

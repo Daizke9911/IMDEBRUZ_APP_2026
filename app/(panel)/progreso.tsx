@@ -11,6 +11,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import MotivacionView from "@/components/atleta/MotivacionVista";
+import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 export default function ProgresoScreen() {
   const params = useLocalSearchParams<{ seccion?: string }>();
@@ -24,7 +25,6 @@ export default function ProgresoScreen() {
       const rolNormalizado = rol ? rol.toLowerCase().trim() : "atleta";
       setRolActivo(rolNormalizado);
 
-      // Si viene por parámetro desde el submenú, asignar esa sección
       if (params.seccion) {
         setSeccionActiva(params.seccion);
       } else {
@@ -40,6 +40,7 @@ export default function ProgresoScreen() {
   if (loading) {
     return (
       <View style={styles.loadingCenter}>
+        <BackgroundWatermark opacity={0.06} />
         <ActivityIndicator size="large" color="#0284c7" />
       </View>
     );
@@ -66,6 +67,9 @@ export default function ProgresoScreen() {
 
   return (
     <View style={styles.container}>
+      {/* MARCA DE AGUA EN EL FONDO */}
+      <BackgroundWatermark opacity={0.06} />
+
       {/* BARRA SUPERIOR DE SUBSECCIONES */}
       <View style={styles.tabHeader}>
         <ScrollView
@@ -189,18 +193,21 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f8fafc",
+    position: "relative",
   },
   loadingCenter: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#f8fafc",
+    position: "relative",
   },
   tabHeader: {
     backgroundColor: "#ffffff",
     borderBottomWidth: 1,
     borderBottomColor: "#e2e8f0",
     paddingVertical: 10,
+    zIndex: 1,
   },
   tabScroll: {
     paddingHorizontal: 16,
@@ -242,6 +249,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#e2e8f0",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardTitle: {
     fontSize: 16,

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -8,24 +7,22 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import ConfettiCannon from "react-native-confetti-cannon";
 import * as Speech from "expo-speech";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import FraseAtleta from "@/components/FraseAtleta";
 import { MotivacionService } from "@/services/motivacion.service";
+import { useAlert } from "@/context/AlertContext";
 
 export default function MotivacionScreen() {
-  const router = useRouter();
+  const notify = useAlert();
 
   const [nivel, setNivel] = useState<number | null>(null);
   const [comentario, setComentario] = useState("");
   const [lanzarConfeti, setLanzarConfeti] = useState(false);
-  const [colorFondo, setColorFondo] = useState("#1e3a8a");
-  const [colorBoton, setColorBoton] = useState("#1e3a8a");
+  const [colorBoton, setColorBoton] = useState("#0284c7");
   const [progreso, setProgreso] = useState("0%");
 
   // Estados para el Cofre
@@ -44,12 +41,12 @@ export default function MotivacionScreen() {
     { id: 5, icon: "🤩", label: "Excelente", porcentaje: "100%" },
   ];
 
-  const paletaPorAnimo: Record<number, { fondo: string; boton: string }> = {
-    1: { fondo: "#fecaca", boton: "#dc2626" },
-    2: { fondo: "#fed7aa", boton: "#ea580c" },
-    3: { fondo: "#1e3a8a", boton: "#1e3a8a" },
-    4: { fondo: "#a7f3d0", boton: "#059669" },
-    5: { fondo: "#6ee7b7", boton: "#064e3b" },
+  const paletaPorAnimo: Record<number, { boton: string }> = {
+    1: { boton: "#dc2626" },
+    2: { boton: "#ea580c" },
+    3: { boton: "#0284c7" },
+    4: { boton: "#059669" },
+    5: { boton: "#047857" },
   };
 
   const hablarMotivacion = (id: number) => {
@@ -89,7 +86,6 @@ export default function MotivacionScreen() {
   }) => {
     setNivel(item.id);
     const paleta = paletaPorAnimo[item.id] || paletaPorAnimo[3];
-    setColorFondo(paleta.fondo);
     setColorBoton(paleta.boton);
     setProgreso(item.porcentaje);
 
@@ -108,7 +104,7 @@ export default function MotivacionScreen() {
 
   const enviarDatos = async () => {
     if (!nivel) {
-      Alert.alert("Atención", "Por favor, selecciona cómo te sientes hoy.");
+      notify.warning("Atención", "Por favor, selecciona cómo te sientes hoy.");
       return;
     }
 
@@ -125,24 +121,25 @@ export default function MotivacionScreen() {
         comentario: comentario,
       });
 
-      Alert.alert("¡Enviado!", "Tu reporte ha sido guardado.");
+      notify.success(
+        "¡Enviado!",
+        "Tu reporte de ánimo ha sido guardado exitosamente.",
+      );
       setNivel(null);
       setComentario("");
       setProgreso("0%");
-      setColorFondo("#1e3a8a");
-      setColorBoton("#1e3a8a");
+      setColorBoton("#0284c7");
       Speech.stop();
     } catch (error: any) {
-      console.error(error);
       const mensaje =
         error.response?.data?.message ||
         "No se pudo guardar el reporte en el servidor.";
-      Alert.alert("Error", mensaje);
+      notify.error("Error", mensaje);
     }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colorFondo }]}>
+    <View style={styles.container}>
       {lanzarConfeti && (
         <View style={styles.confettiOverlay}>
           <ConfettiCannon
@@ -167,8 +164,9 @@ export default function MotivacionScreen() {
                 <TouchableOpacity
                   style={styles.btnAbrirCofre}
                   onPress={() => setEtapaCofre(2)}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.textoBtnCofre}>Toca! Toca!</Text>
+                  <Text style={styles.textoBtnCofre}>¡Tocar!</Text>
                 </TouchableOpacity>
               </>
             ) : (
@@ -177,8 +175,9 @@ export default function MotivacionScreen() {
                 <Text style={styles.emojiCofre}>🏆</Text>
                 <Text style={styles.subtituloCofre}>¡Eres imparable hoy!</Text>
                 <TouchableOpacity
-                  style={[styles.btnAbrirCofre, { backgroundColor: "#4f46e5" }]}
+                  style={[styles.btnAbrirCofre, { backgroundColor: "#0284c7" }]}
                   onPress={() => setShowCofre(false)}
+                  activeOpacity={0.8}
                 >
                   <Text style={[styles.textoBtnCofre, { color: "#fff" }]}>
                     ¡A ENTRENAR!
@@ -192,45 +191,45 @@ export default function MotivacionScreen() {
 
       <FraseAtleta />
 
+      {/* TERMÓMETRO DE ENERGÍA */}
       <View style={styles.termometroContenedor}>
-        <Text style={styles.textoTermometro}>Energía: {progreso}</Text>
+        <View style={styles.termometroHeader}>
+          <Text style={styles.textoTermometroLabel}>Nivel de Energía:</Text>
+          <Text style={styles.textoTermometroValor}>{progreso}</Text>
+        </View>
         <View style={styles.barraVacia}>
           <View
             style={[
               styles.barraLlena,
               {
                 width: progreso as any,
-                backgroundColor: nivel === 5 ? "#FFD700" : "#4ade80",
+                backgroundColor: nivel === 5 ? "#eab308" : "#0284c7",
               },
             ]}
           />
         </View>
       </View>
 
+      {/* TARJETA PRINCIPAL */}
       <View style={styles.card}>
         <View style={styles.headerCard}>
           <Text style={styles.titulo}>¡Hola, Atleta! 👋</Text>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => router.push("/(panel)/estadisticas")}
-              style={styles.botonEstadisticas}
-            >
-              <Ionicons name="stats-chart" size={24} color="#1e3a8a" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setIsMuted(!isMuted)}
-              style={styles.botonMute}
-            >
-              <Ionicons
-                name={isMuted ? "volume-mute" : "volume-high"}
-                size={26}
-                color={isMuted ? "#ef4444" : "#1e3a8a"}
-              />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={() => setIsMuted(!isMuted)}
+            style={styles.botonMute}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={isMuted ? "volume-mute" : "volume-high"}
+              size={22}
+              color={isMuted ? "#ef4444" : "#0284c7"}
+            />
+          </TouchableOpacity>
         </View>
 
-        <Text style={styles.subtitulo}>¿Cómo te sientes hoy?</Text>
+        <Text style={styles.subtitulo}>
+          ¿Cómo te sientes para entrenar hoy?
+        </Text>
 
         <View style={styles.emojiContainer}>
           {emojis.map((item) => (
@@ -243,16 +242,24 @@ export default function MotivacionScreen() {
                   ? styles.selectedEmojiCard
                   : styles.inactiveEmojiCard,
               ]}
+              activeOpacity={0.7}
             >
               <Text style={styles.emojiText}>{item.icon}</Text>
-              <Text style={styles.label}>{item.label}</Text>
+              <Text
+                style={[
+                  styles.label,
+                  nivel === item.id && styles.labelSelected,
+                ]}
+              >
+                {item.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
 
         <TextInput
           style={styles.input}
-          placeholder="¿Algún comentario?"
+          placeholder="¿Algún comentario o molestia física?"
           placeholderTextColor="#94a3b8"
           value={comentario}
           onChangeText={setComentario}
@@ -262,20 +269,20 @@ export default function MotivacionScreen() {
         <TouchableOpacity
           style={[styles.botonEnviar, { backgroundColor: colorBoton }]}
           onPress={enviarDatos}
+          activeOpacity={0.8}
         >
-          <Text style={styles.textoBoton}>Enviar Motivación</Text>
+          <Text style={styles.textoBoton}>Enviar Registro</Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    width: "100%",
+    backgroundColor: "transparent",
     alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
   },
   confettiOverlay: {
     position: "absolute",
@@ -287,117 +294,169 @@ const styles = StyleSheet.create({
   },
   overlayCofre: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.85)",
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
     justifyContent: "center",
     alignItems: "center",
+    padding: 20,
   },
   modalCofre: {
-    backgroundColor: "#fff",
+    backgroundColor: "#ffffff",
     width: "85%",
-    borderRadius: 30,
-    padding: 30,
+    borderRadius: 24,
+    padding: 24,
     alignItems: "center",
-    borderWidth: 5,
+    borderWidth: 3,
     borderColor: "#fbbf24",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 8,
   },
   tituloCofre: {
-    fontSize: 28,
-    fontWeight: "900",
-    color: "#fbbf24",
-    marginBottom: 10,
-  },
-  emojiCofre: { fontSize: 90, marginVertical: 15 },
-  subtituloCofre: {
-    fontSize: 18,
-    textAlign: "center",
-    color: "#4b5563",
-    marginBottom: 20,
+    fontSize: 24,
     fontWeight: "bold",
+    color: "#d97706",
+    marginBottom: 6,
+  },
+  emojiCofre: { fontSize: 75, marginVertical: 12 },
+  subtituloCofre: {
+    fontSize: 15,
+    textAlign: "center",
+    color: "#475569",
+    marginBottom: 20,
+    fontWeight: "600",
   },
   btnAbrirCofre: {
     backgroundColor: "#fbbf24",
-    paddingVertical: 15,
-    paddingHorizontal: 40,
-    borderRadius: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
     width: "100%",
+    alignItems: "center",
   },
   textoBtnCofre: {
-    textAlign: "center",
-    fontWeight: "900",
-    fontSize: 18,
-    color: "#1f2937",
-  },
-  termometroContenedor: { width: "100%", marginBottom: 20 },
-  textoTermometro: {
-    color: "#fff",
-    fontSize: 14,
     fontWeight: "bold",
-    textAlign: "center",
+    fontSize: 16,
+    color: "#78350f",
+  },
+  termometroContenedor: {
+    width: "100%",
+    marginVertical: 12,
+    backgroundColor: "#ffffff",
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+  },
+  termometroHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  textoTermometroLabel: {
+    color: "#64748b",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  textoTermometroValor: {
+    color: "#0284c7",
+    fontSize: 12,
+    fontWeight: "bold",
   },
   barraVacia: {
-    height: 12,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 10,
+    height: 8,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 4,
+    overflow: "hidden",
   },
-  barraLlena: { height: "100%", borderRadius: 10 },
+  barraLlena: {
+    height: "100%",
+    borderRadius: 4,
+  },
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 25,
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 18,
     width: "100%",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   headerCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     width: "100%",
-    paddingRight: 5,
   },
-  titulo: { fontSize: 26, fontWeight: "bold", color: "#1e3a8a" },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
+  titulo: { fontSize: 20, fontWeight: "bold", color: "#0f172a" },
+  botonMute: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
   },
-  botonEstadisticas: { padding: 4, marginRight: 10 },
-  botonMute: { padding: 4 },
   subtitulo: {
-    fontSize: 16,
-    textAlign: "center",
-    color: "#666",
-    marginVertical: 15,
+    fontSize: 13,
+    color: "#64748b",
+    marginTop: 4,
+    marginBottom: 16,
   },
   emojiContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 16,
   },
   emojiButtonCard: {
     alignItems: "center",
     width: "18%",
     paddingVertical: 10,
-    borderRadius: 15,
-  },
-  inactiveEmojiCard: { backgroundColor: "#f3f4f6" },
-  selectedEmojiCard: {
-    backgroundColor: "#FFD70030",
-    borderWidth: 2,
-    borderColor: "#FFD700",
-  },
-  emojiText: { fontSize: 30 },
-  label: { fontSize: 9, marginTop: 5, fontWeight: "bold" },
-  input: {
-    height: 70,
-    backgroundColor: "#f9fafb",
     borderRadius: 12,
-    padding: 15,
-    marginBottom: 20,
-    color: "#0f172a",
+    borderWidth: 1.5,
+    borderColor: "transparent",
   },
-  botonEnviar: { paddingVertical: 16, borderRadius: 12 },
+  inactiveEmojiCard: {
+    backgroundColor: "#f8fafc",
+    borderColor: "#e2e8f0",
+  },
+  selectedEmojiCard: {
+    backgroundColor: "#eff6ff",
+    borderColor: "#0284c7",
+  },
+  emojiText: { fontSize: 26 },
+  label: {
+    fontSize: 9,
+    marginTop: 4,
+    fontWeight: "600",
+    color: "#64748b",
+  },
+  labelSelected: {
+    color: "#0284c7",
+    fontWeight: "bold",
+  },
+  input: {
+    minHeight: 65,
+    backgroundColor: "#f8fafc",
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    marginBottom: 16,
+    color: "#0f172a",
+    fontSize: 13,
+    textAlignVertical: "top",
+  },
+  botonEnviar: {
+    paddingVertical: 13,
+    borderRadius: 10,
+    alignItems: "center",
+  },
   textoBoton: {
-    color: "#fff",
-    textAlign: "center",
-    fontSize: 18,
+    color: "#ffffff",
+    fontSize: 15,
     fontWeight: "bold",
   },
 });
