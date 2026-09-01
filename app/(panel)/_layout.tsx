@@ -19,6 +19,7 @@ import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { useAlert } from "@/context/AlertContext";
+import { PerfilService } from "@/services/perfil.service";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -82,6 +83,7 @@ interface AnimatedTabItemProps {
   onPress: () => void;
   iconName: keyof typeof Ionicons.glyphMap;
   label: string;
+  avatarUrl?: string | null;
 }
 
 function AnimatedTabItem({
@@ -89,6 +91,7 @@ function AnimatedTabItem({
   onPress,
   iconName,
   label,
+  avatarUrl,
 }: AnimatedTabItemProps) {
   const insets = useSafeAreaInsets();
   const animValue = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
@@ -141,7 +144,14 @@ function AnimatedTabItem({
         </View>
 
         <View style={styles.centralDome}>
-          <Ionicons name={iconName} size={22} color="#ffffff" />
+          {avatarUrl ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.tabAvatarFocused}
+            />
+          ) : (
+            <Ionicons name={iconName} size={22} color="#ffffff" />
+          )}
           <Text style={styles.activeLabel}>{label}</Text>
         </View>
 
@@ -154,7 +164,11 @@ function AnimatedTabItem({
         style={[styles.inactiveWrapper, { opacity: inactiveOpacity }]}
         pointerEvents="none"
       >
-        <Ionicons name={iconName} size={22} color="#64748b" />
+        {avatarUrl ? (
+          <Image source={{ uri: avatarUrl }} style={styles.tabAvatarInactive} />
+        ) : (
+          <Ionicons name={iconName} size={22} color="#64748b" />
+        )}
         <Text style={styles.inactiveLabel}>{label}</Text>
       </Animated.View>
     </TouchableOpacity>
@@ -166,6 +180,7 @@ interface CustomTabBarExtendedProps extends BottomTabBarProps {
     tipo: "gestion" | "progreso_entrenador" | "progreso_atleta",
   ) => void;
   rolActivo: string;
+  avatarUrl?: string | null;
 }
 
 function CustomTabBar({
@@ -174,6 +189,7 @@ function CustomTabBar({
   navigation,
   onOpenSubmenu,
   rolActivo,
+  avatarUrl,
 }: CustomTabBarExtendedProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
@@ -278,6 +294,7 @@ function CustomTabBar({
             onPress={onPress}
             iconName={iconName}
             label={label}
+            avatarUrl={route.name === "perfil" ? avatarUrl : null}
           />
         );
       })}
@@ -290,6 +307,7 @@ export default function PanelLayout() {
   const router = useRouter();
   const [rolActivo, setRolActivo] = useState<string | null>(null);
   const [rolesDisponibles, setRolesDisponibles] = useState<string[]>([]);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Estados de modales
@@ -307,6 +325,11 @@ export default function PanelLayout() {
       try {
         const rol = await AsyncStorage.getItem("rol_activo");
         setRolActivo(rol ? rol.toLowerCase().trim() : "atleta");
+
+        const fotoGuardada = await AsyncStorage.getItem("foto_perfil_url");
+        if (fotoGuardada) {
+          setAvatarUrl(fotoGuardada);
+        }
 
         const rolesStorage =
           (await AsyncStorage.getItem("roles")) ||
@@ -328,6 +351,19 @@ export default function PanelLayout() {
             );
           }
         }
+
+        // Carga en segundo plano de la foto desde el perfil
+        PerfilService.getPerfil()
+          .then(async (res) => {
+            if (res?.data?.foto_perfil_url) {
+              setAvatarUrl(res.data.foto_perfil_url);
+              await AsyncStorage.setItem(
+                "foto_perfil_url",
+                res.data.foto_perfil_url,
+              );
+            }
+          })
+          .catch(() => {});
       } catch {
         setRolActivo("atleta");
       } finally {
@@ -357,6 +393,7 @@ export default function PanelLayout() {
       await SecureStore.deleteItemAsync("userToken");
       await AsyncStorage.removeItem("userToken");
       await AsyncStorage.removeItem("rol_activo");
+      await AsyncStorage.removeItem("foto_perfil_url");
       setModalLogoutVisible(false);
       router.replace("/(auth)/login");
     } catch {
@@ -401,6 +438,7 @@ export default function PanelLayout() {
             {...props}
             onOpenSubmenu={abrirSubmenu}
             rolActivo={rolActivo || "atleta"}
+            avatarUrl={avatarUrl}
           />
         )}
         screenOptions={{
@@ -458,6 +496,14 @@ export default function PanelLayout() {
           options={{
             title: "Mi Perfil",
             tabBarLabel: "Perfil",
+          }}
+        />
+
+        <Tabs.Screen
+          name="ajustes"
+          options={{
+            title: "Ajustes",
+            href: null,
           }}
         />
 
@@ -946,11 +992,12 @@ export default function PanelLayout() {
                 </TouchableOpacity>
               )}
 
+              {/* BOTÓN AJUSTES (REDIRECCIÓN A AJUSTES) */}
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
                   setMenuLateralVisible(false);
-                  router.push("/(panel)/perfil");
+                  router.push("/(panel)/ajustes");
                 }}
               >
                 <View
@@ -1112,6 +1159,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     flex: 1,
+    paddingBottom: 4,
   },
   headerLogoContainer: {
     width: 48,
@@ -1150,6 +1198,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#bae6fd",
     marginLeft: 10,
+    marginBottom: 6,
   },
   headerSlopeBorder: {
     position: "absolute",
@@ -1157,7 +1206,7 @@ const styles = StyleSheet.create({
     left: 0,
     width: 0,
     height: 0,
-    borderTopWidth: 19.5,
+    borderTopWidth: 28.5,
     borderTopColor: "#e2e8f0",
     borderRightColor: "transparent",
     zIndex: -1,
@@ -1165,7 +1214,7 @@ const styles = StyleSheet.create({
   headerSlopeWedge: {
     width: 0,
     height: 0,
-    borderTopWidth: 18,
+    borderTopWidth: 27,
     borderTopColor: "#ffffff",
     borderRightColor: "transparent",
   },
@@ -1258,6 +1307,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#ffffff",
     marginTop: 2,
+  },
+  tabAvatarFocused: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: "#ffffff",
+  },
+  tabAvatarInactive: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
   },
   modalBackdrop: {
     flex: 1,
