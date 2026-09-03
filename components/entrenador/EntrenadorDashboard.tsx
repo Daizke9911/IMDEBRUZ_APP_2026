@@ -11,6 +11,7 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useTheme } from "@/context/ThemeContext";
 
 interface DashboardMetricas {
   totalAtletas: number;
@@ -21,6 +22,8 @@ interface DashboardMetricas {
 
 export default function EntrenadorDashboard() {
   const router = useRouter();
+  const { colors } = useTheme();
+
   const [nombre, setNombre] = useState("Entrenador");
   const [apellido, setApellido] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,8 +43,6 @@ export default function EntrenadorDashboard() {
       if (storedNombre) setNombre(storedNombre);
       if (storedApellido) setApellido(storedApellido);
 
-      // Aquí puedes conectar el endpoint real de Laravel: GET /api/v1/entrenador/resumen
-      // Datos representativos iniciales:
       setMetricas({
         totalAtletas: 18,
         evaluacionesMes: 12,
@@ -68,7 +69,7 @@ export default function EntrenadorDashboard() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0284c7" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -82,70 +83,144 @@ export default function EntrenadorDashboard() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          colors={["#0284c7"]}
+          colors={[colors.primary]}
+          tintColor={colors.primary}
         />
       }
     >
       {/* TARJETA DE BIENVENIDA */}
-      <View style={styles.welcomeCard}>
+      <View
+        style={[
+          styles.welcomeCard,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
         <View style={styles.welcomeInfo}>
-          <Text style={styles.welcomeSubtitle}>Panel Técnico</Text>
-          <Text style={styles.welcomeTitle}>
+          <Text style={[styles.welcomeSubtitle, { color: colors.subtext }]}>
+            Panel Técnico
+          </Text>
+          <Text style={[styles.welcomeTitle, { color: colors.text }]}>
             Prof. {nombre} {apellido}
           </Text>
-          <View style={styles.badgeContainer}>
-            <Ionicons name="shield-checkmark" size={13} color="#0284c7" />
-            <Text style={styles.badgeText}>ENTRENADOR PRINCIPAL</Text>
+          <View
+            style={[
+              styles.badgeContainer,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Ionicons
+              name="shield-checkmark"
+              size={13}
+              color={colors.primary}
+            />
+            <Text style={[styles.badgeText, { color: colors.primary }]}>
+              ENTRENADOR PRINCIPAL
+            </Text>
           </View>
         </View>
 
-        <View style={styles.iconAvatar}>
-          <Ionicons name="clipboard-outline" size={28} color="#0284c7" />
+        <View
+          style={[
+            styles.iconAvatar,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Ionicons name="clipboard-outline" size={28} color={colors.primary} />
         </View>
       </View>
 
-      {/* CUADRÍCULA DE MÉTRICAS */}
+      {/* CUADRÍCULA DE MÉTRICAS (2 COLUMNAS RESUELTAS) */}
       <View style={styles.metricsGrid}>
-        <View style={styles.metricCard}>
-          <View style={[styles.metricIconBg, { backgroundColor: "#eff6ff" }]}>
-            <Ionicons name="people" size={20} color="#0284c7" />
+        <View
+          style={[
+            styles.metricCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View
+            style={[
+              styles.metricIconBg,
+              { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <Ionicons name="people" size={20} color={colors.primary} />
           </View>
-          <Text style={styles.metricNumber}>{metricas.totalAtletas}</Text>
-          <Text style={styles.metricLabel}>Atletas Activos</Text>
+          <Text style={[styles.metricNumber, { color: colors.text }]}>
+            {metricas.totalAtletas}
+          </Text>
+          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
+            Atletas Activos
+          </Text>
         </View>
 
-        <View style={styles.metricCard}>
+        <View
+          style={[
+            styles.metricCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={[styles.metricIconBg, { backgroundColor: "#f0fdf4" }]}>
             <Ionicons name="fitness" size={20} color="#16a34a" />
           </View>
-          <Text style={styles.metricNumber}>{metricas.evaluacionesMes}</Text>
-          <Text style={styles.metricLabel}>Evaluaciones (Mes)</Text>
+          <Text style={[styles.metricNumber, { color: colors.text }]}>
+            {metricas.evaluacionesMes}
+          </Text>
+          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
+            Evaluaciones (Mes)
+          </Text>
         </View>
 
-        <View style={styles.metricCard}>
+        <View
+          style={[
+            styles.metricCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={[styles.metricIconBg, { backgroundColor: "#fef2f2" }]}>
             <Ionicons name="warning" size={20} color="#ef4444" />
           </View>
           <Text style={[styles.metricNumber, { color: "#ef4444" }]}>
             {metricas.alertasFisicas}
           </Text>
-          <Text style={styles.metricLabel}>Alertas / Fatiga</Text>
+          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
+            Alertas / Fatiga
+          </Text>
         </View>
 
-        <View style={styles.metricCard}>
+        <View
+          style={[
+            styles.metricCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={[styles.metricIconBg, { backgroundColor: "#faf5ff" }]}>
             <Ionicons name="calendar" size={20} color="#9333ea" />
           </View>
-          <Text style={styles.metricNumber}>{metricas.sesionesHoy}</Text>
-          <Text style={styles.metricLabel}>Sesiones Hoy</Text>
+          <Text style={[styles.metricNumber, { color: colors.text }]}>
+            {metricas.sesionesHoy}
+          </Text>
+          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
+            Sesiones Hoy
+          </Text>
         </View>
       </View>
 
-      {/* ACCIONES RÁPIDAS */}
-      <Text style={styles.sectionHeader}>Acciones de Campo</Text>
+      {/* ACCIONES DE CAMPO */}
+      <Text style={[styles.sectionHeader, { color: colors.text }]}>
+        Acciones de Campo
+      </Text>
       <View style={styles.actionsContainer}>
         <TouchableOpacity
-          style={styles.actionButtonPrimary}
+          style={[
+            styles.actionButtonPrimary,
+            { backgroundColor: colors.primary, shadowColor: colors.primary },
+          ]}
           onPress={() => router.push("/(panel)/evaluaciones")}
           activeOpacity={0.8}
         >
@@ -165,49 +240,91 @@ export default function EntrenadorDashboard() {
 
         <View style={styles.secondaryActionsRow}>
           <TouchableOpacity
-            style={styles.actionCardSecondary}
+            style={[
+              styles.actionCardSecondary,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
             onPress={() => router.push("/(panel)/atletas")}
             activeOpacity={0.8}
           >
-            <Ionicons name="list-outline" size={24} color="#0284c7" />
-            <Text style={styles.actionSecondaryTitle}>Lista de Atletas</Text>
-            <Text style={styles.actionSecondarySub}>
+            <Ionicons name="list-outline" size={24} color={colors.primary} />
+            <Text style={[styles.actionSecondaryTitle, { color: colors.text }]}>
+              Lista de Atletas
+            </Text>
+            <Text
+              style={[styles.actionSecondarySub, { color: colors.subtext }]}
+            >
               Fichas técnicas y estados
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.actionCardSecondary}
+            style={[
+              styles.actionCardSecondary,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
             onPress={() => router.push("/(panel)/estadisticas")}
             activeOpacity={0.8}
           >
-            <Ionicons name="bar-chart-outline" size={24} color="#0284c7" />
-            <Text style={styles.actionSecondaryTitle}>Rendimiento</Text>
-            <Text style={styles.actionSecondarySub}>Comparativas grupales</Text>
+            <Ionicons
+              name="bar-chart-outline"
+              size={24}
+              color={colors.primary}
+            />
+            <Text style={[styles.actionSecondaryTitle, { color: colors.text }]}>
+              Rendimiento
+            </Text>
+            <Text
+              style={[styles.actionSecondarySub, { color: colors.subtext }]}
+            >
+              Comparativas grupales
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* PRÓXIMO ENTRENAMIENTO PROGRAMADO */}
-      <Text style={styles.sectionHeader}>Planificación del Día</Text>
-      <View style={styles.scheduleCard}>
+      {/* PLANIFICACIÓN DEL DÍA */}
+      <Text style={[styles.sectionHeader, { color: colors.text }]}>
+        Planificación del Día
+      </Text>
+      <View
+        style={[
+          styles.scheduleCard,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
         <View style={styles.scheduleHeader}>
-          <View style={styles.scheduleTimeTag}>
-            <Ionicons name="time-outline" size={14} color="#0284c7" />
-            <Text style={styles.scheduleTimeText}>4:00 PM - 6:00 PM</Text>
+          <View
+            style={[
+              styles.scheduleTimeTag,
+              { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <Ionicons name="time-outline" size={14} color={colors.primary} />
+            <Text style={[styles.scheduleTimeText, { color: colors.primary }]}>
+              4:00 PM - 6:00 PM
+            </Text>
           </View>
-          <Text style={styles.scheduleCategory}>Juvenil A / Atletismo</Text>
+          <Text style={[styles.scheduleCategory, { color: colors.subtext }]}>
+            Juvenil A / Atletismo
+          </Text>
         </View>
 
-        <Text style={styles.scheduleTitle}>
+        <Text style={[styles.scheduleTitle, { color: colors.text }]}>
           Test de Velocidad y Resistencia Anaeróbica
         </Text>
-        <Text style={styles.schedulePlace}>Pista de Atletismo Municipal</Text>
+        <Text style={[styles.schedulePlace, { color: colors.subtext }]}>
+          Pista de Atletismo Municipal
+        </Text>
 
-        <View style={styles.scheduleFooter}>
+        <View
+          style={[styles.scheduleFooter, { borderTopColor: colors.border }]}
+        >
           <View style={styles.avatarGroup}>
-            <Ionicons name="people-circle" size={22} color="#64748b" />
-            <Text style={styles.avatarGroupText}>14 Atletas convocados</Text>
+            <Ionicons name="people-circle" size={22} color={colors.subtext} />
+            <Text style={[styles.avatarGroupText, { color: colors.subtext }]}>
+              14 Atletas convocados
+            </Text>
           </View>
         </View>
       </View>
@@ -218,29 +335,26 @@ export default function EntrenadorDashboard() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: "transparent",
   },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f8fafc",
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 90, // Espacio para evitar que el Bottom Tab Bar tape el contenido
+    paddingBottom: 95,
   },
   welcomeCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#ffffff",
     padding: 18,
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "#e0f2fe",
-    shadowColor: "#0284c7",
-    shadowOpacity: 0.05,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
     marginBottom: 16,
@@ -251,20 +365,16 @@ const styles = StyleSheet.create({
   welcomeSubtitle: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#64748b",
   },
   welcomeTitle: {
     fontSize: 19,
     fontWeight: "bold",
-    color: "#0f172a",
     marginTop: 2,
   },
   badgeContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f0f9ff",
     borderWidth: 1,
-    borderColor: "#bae6fd",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -273,7 +383,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   badgeText: {
-    color: "#0284c7",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.4,
@@ -282,25 +391,26 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "#e0f2fe",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#bae6fd",
   },
   metricsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    justifyContent: "space-between",
+    rowGap: 10,
     marginBottom: 20,
   },
   metricCard: {
-    width: "48.5%",
-    backgroundColor: "#ffffff",
+    width: "48%",
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    shadowColor: "#000",
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
+    elevation: 1,
   },
   metricIconBg: {
     width: 36,
@@ -313,18 +423,15 @@ const styles = StyleSheet.create({
   metricNumber: {
     fontSize: 22,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   metricLabel: {
     fontSize: 12,
-    color: "#64748b",
     fontWeight: "500",
     marginTop: 2,
   },
   sectionHeader: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#1e293b",
     marginBottom: 10,
   },
   actionsContainer: {
@@ -334,10 +441,9 @@ const styles = StyleSheet.create({
   actionButtonPrimary: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0284c7",
     padding: 16,
     borderRadius: 14,
-    shadowColor: "#0284c7",
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
     elevation: 3,
@@ -354,7 +460,8 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   actionPrimarySub: {
-    color: "#e0f2fe",
+    color: "#ffffff",
+    opacity: 0.85,
     fontSize: 11,
     marginTop: 2,
   },
@@ -364,29 +471,23 @@ const styles = StyleSheet.create({
   },
   actionCardSecondary: {
     flex: 1,
-    backgroundColor: "#ffffff",
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
   actionSecondaryTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#0f172a",
     marginTop: 8,
   },
   actionSecondarySub: {
     fontSize: 11,
-    color: "#64748b",
     marginTop: 2,
   },
   scheduleCard: {
-    backgroundColor: "#ffffff",
     padding: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
   scheduleHeader: {
     flexDirection: "row",
@@ -397,36 +498,30 @@ const styles = StyleSheet.create({
   scheduleTimeTag: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f0f9ff",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     gap: 4,
   },
   scheduleTimeText: {
-    color: "#0284c7",
     fontSize: 11,
     fontWeight: "700",
   },
   scheduleCategory: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#64748b",
   },
   scheduleTitle: {
     fontSize: 15,
     fontWeight: "bold",
-    color: "#0f172a",
     marginTop: 2,
   },
   schedulePlace: {
     fontSize: 12,
-    color: "#64748b",
     marginTop: 4,
   },
   scheduleFooter: {
     borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
     marginTop: 12,
     paddingTop: 8,
   },
@@ -437,7 +532,6 @@ const styles = StyleSheet.create({
   },
   avatarGroupText: {
     fontSize: 12,
-    color: "#475569",
     fontWeight: "500",
   },
 });

@@ -1,34 +1,47 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
+import { useTheme } from "@/context/ThemeContext";
 
 export default function ChatBotScreen() {
-  return (
-    <View style={styles.container}>
-      {/* MARCA DE AGUA EN EL FONDO */}
-      <BackgroundWatermark opacity={0.06} />
+  const { colors, isDark } = useTheme();
 
-      <View style={styles.iconCircle}>
+  return (
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      {/* MARCA DE AGUA ADAPTADA */}
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
+
+      <View
+        style={[
+          styles.iconCircle,
+          {
+            backgroundColor: colors.primarySoft,
+            borderColor: colors.border,
+          },
+        ]}
+      >
         <Ionicons
           name="chatbubble-ellipses-outline"
           size={40}
-          color="#0284c7"
+          color={colors.primary}
         />
       </View>
-      <Text style={styles.title}>Asistente Virtual Deportivo</Text>
-      <Text style={styles.subtitle}>
+      <Text style={[styles.title, { color: colors.text }]}>
+        Asistente Virtual Deportivo
+      </Text>
+      <Text style={[styles.subtitle, { color: colors.subtext }]}>
         Realiza consultas sobre tus entrenamientos, recomendaciones de descanso
         y motivación deportiva.
       </Text>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -38,7 +51,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#e0f2fe",
+    borderWidth: 1.5,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
@@ -46,12 +59,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#0f172a",
     textAlign: "center",
   },
   subtitle: {
     fontSize: 13,
-    color: "#64748b",
     textAlign: "center",
     marginTop: 8,
     lineHeight: 19,

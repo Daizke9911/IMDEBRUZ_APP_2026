@@ -12,12 +12,10 @@ import {
   Animated,
   TouchableOpacity,
   Modal,
-  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const { width } = Dimensions.get("window");
+import { useTheme } from "@/context/ThemeContext";
 
 type ToastType = "success" | "error" | "warning" | "info";
 
@@ -51,6 +49,7 @@ const AlertContext = createContext<AlertContextData>({} as AlertContextData);
 
 export function AlertProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useTheme();
 
   // Estados del Toast flotante
   const [toast, setToast] = useState<ToastConfig | null>(null);
@@ -132,33 +131,35 @@ export function AlertProvider({ children }: { children: ReactNode }) {
       case "success":
         return {
           icon: "checkmark-circle" as const,
-          color: "#16a34a",
-          bg: "#f0fdf4",
-          border: "#bbf7d0",
+          color: isDark ? "#4ade80" : "#16a34a",
+          bg: isDark ? "#052e16" : "#f0fdf4",
+          border: isDark ? "#166534" : "#bbf7d0",
         };
       case "error":
         return {
           icon: "alert-circle" as const,
-          color: "#dc2626",
-          bg: "#fef2f2",
-          border: "#fecaca",
+          color: isDark ? "#f87171" : "#dc2626",
+          bg: isDark ? "#450a0a" : "#fef2f2",
+          border: isDark ? "#991b1b" : "#fecaca",
         };
       case "warning":
         return {
           icon: "warning" as const,
-          color: "#d97706",
-          bg: "#fffbeb",
-          border: "#fef3c7",
+          color: isDark ? "#fbbf24" : "#d97706",
+          bg: isDark ? "#451a03" : "#fffbeb",
+          border: isDark ? "#92400e" : "#fef3c7",
         };
       case "info":
         return {
           icon: "information-circle" as const,
-          color: "#0284c7",
-          bg: "#f0f9ff",
-          border: "#bae6fd",
+          color: colors.primary,
+          bg: isDark ? colors.card : colors.primarySoft,
+          border: isDark ? colors.primary : colors.border,
         };
     }
   };
+
+  const toastStyle = toast ? getToastTheme(toast.type) : null;
 
   return (
     <AlertContext.Provider
@@ -167,7 +168,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
       {children}
 
       {/* TOAST FLOTANTE SUPERIOR */}
-      {toast && (
+      {toast && toastStyle && (
         <Animated.View
           style={[
             styles.toastContainer,
@@ -175,8 +176,8 @@ export function AlertProvider({ children }: { children: ReactNode }) {
               top: Math.max(insets.top, 14),
               transform: [{ translateY: toastY }],
               opacity: toastOpacity,
-              backgroundColor: getToastTheme(toast.type).bg,
-              borderColor: getToastTheme(toast.type).border,
+              backgroundColor: toastStyle.bg,
+              borderColor: toastStyle.border,
             },
           ]}
         >
@@ -184,27 +185,24 @@ export function AlertProvider({ children }: { children: ReactNode }) {
             <View
               style={[
                 styles.toastIconBg,
-                { backgroundColor: getToastTheme(toast.type).border },
+                { backgroundColor: toastStyle.border },
               ]}
             >
               <Ionicons
-                name={getToastTheme(toast.type).icon}
+                name={toastStyle.icon}
                 size={22}
-                color={getToastTheme(toast.type).color}
+                color={toastStyle.color}
               />
             </View>
 
             <View style={styles.toastTextWrapper}>
-              <Text
-                style={[
-                  styles.toastTitle,
-                  { color: getToastTheme(toast.type).color },
-                ]}
-              >
+              <Text style={[styles.toastTitle, { color: toastStyle.color }]}>
                 {toast.title}
               </Text>
               {toast.message ? (
-                <Text style={styles.toastMessage}>{toast.message}</Text>
+                <Text style={[styles.toastMessage, { color: colors.text }]}>
+                  {toast.message}
+                </Text>
               ) : null}
             </View>
 
@@ -212,7 +210,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
               onPress={ocultarToast}
               style={styles.toastCloseBtn}
             >
-              <Ionicons name="close" size={18} color="#94a3b8" />
+              <Ionicons name="close" size={18} color={colors.subtext} />
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -226,13 +224,20 @@ export function AlertProvider({ children }: { children: ReactNode }) {
         onRequestClose={cerrarConfirm}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.confirmCard}>
+          <View
+            style={[
+              styles.confirmCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
             <View
               style={[
                 styles.confirmIconCircle,
                 confirmModal?.isDestructive
-                  ? { backgroundColor: "#fef2f2" }
-                  : { backgroundColor: "#f0f9ff" },
+                  ? {
+                      backgroundColor: isDark ? "#450a0a" : "#fef2f2",
+                    }
+                  : { backgroundColor: colors.primarySoft },
               ]}
             >
               <Ionicons
@@ -242,23 +247,35 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                     : "help-circle-outline"
                 }
                 size={30}
-                color={confirmModal?.isDestructive ? "#dc2626" : "#0284c7"}
+                color={
+                  confirmModal?.isDestructive ? colors.danger : colors.primary
+                }
               />
             </View>
 
-            <Text style={styles.confirmTitle}>{confirmModal?.title}</Text>
-            <Text style={styles.confirmMessage}>{confirmModal?.message}</Text>
+            <Text style={[styles.confirmTitle, { color: colors.text }]}>
+              {confirmModal?.title}
+            </Text>
+            <Text style={[styles.confirmMessage, { color: colors.subtext }]}>
+              {confirmModal?.message}
+            </Text>
 
             <View style={styles.confirmActionsRow}>
               <TouchableOpacity
-                style={styles.cancelButton}
+                style={[
+                  styles.cancelButton,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
                 activeOpacity={0.7}
                 onPress={() => {
                   if (confirmModal?.onCancel) confirmModal.onCancel();
                   cerrarConfirm();
                 }}
               >
-                <Text style={styles.cancelButtonText}>
+                <Text style={[styles.cancelButtonText, { color: colors.text }]}>
                   {confirmModal?.cancelText || "Cancelar"}
                 </Text>
               </TouchableOpacity>
@@ -266,7 +283,14 @@ export function AlertProvider({ children }: { children: ReactNode }) {
               <TouchableOpacity
                 style={[
                   styles.confirmButton,
-                  confirmModal?.isDestructive && { backgroundColor: "#dc2626" },
+                  {
+                    backgroundColor: confirmModal?.isDestructive
+                      ? colors.danger
+                      : colors.primary,
+                    shadowColor: confirmModal?.isDestructive
+                      ? colors.danger
+                      : colors.primary,
+                  },
                 ]}
                 activeOpacity={0.8}
                 onPress={() => {
@@ -299,7 +323,7 @@ const styles = StyleSheet.create({
     padding: 12,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -324,9 +348,9 @@ const styles = StyleSheet.create({
   },
   toastMessage: {
     fontSize: 12,
-    color: "#475569",
     marginTop: 2,
     lineHeight: 16,
+    opacity: 0.9,
   },
   toastCloseBtn: {
     padding: 4,
@@ -334,7 +358,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    backgroundColor: "rgba(15, 23, 42, 0.6)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -342,12 +366,12 @@ const styles = StyleSheet.create({
   confirmCard: {
     width: "100%",
     maxWidth: 340,
-    backgroundColor: "#ffffff",
     borderRadius: 20,
+    borderWidth: 1,
     padding: 22,
     alignItems: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 10,
   },
@@ -362,12 +386,10 @@ const styles = StyleSheet.create({
   confirmTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#0f172a",
     textAlign: "center",
   },
   confirmMessage: {
     fontSize: 13,
-    color: "#64748b",
     textAlign: "center",
     marginTop: 6,
     marginBottom: 20,
@@ -382,20 +404,24 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: "#f1f5f9",
+    borderWidth: 1,
     alignItems: "center",
+    justifyContent: "center",
   },
   cancelButtonText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#475569",
   },
   confirmButton: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: "#0284c7",
     alignItems: "center",
+    justifyContent: "center",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 3,
   },
   confirmButtonText: {
     fontSize: 14,

@@ -11,9 +11,11 @@ import {
   Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAlert } from "@/context/AlertContext";
+import { useTheme } from "@/context/ThemeContext";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import {
   PerfilData,
@@ -21,17 +23,45 @@ import {
   PrefijoOption,
 } from "@/services/perfil.service";
 
+interface InfoItemProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value?: string | null;
+  colors: any;
+}
+
+function InfoItem({ icon, label, value, colors }: InfoItemProps) {
+  return (
+    <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+      <View
+        style={[styles.infoRowIconBox, { backgroundColor: colors.primarySoft }]}
+      >
+        <Ionicons name={icon} size={16} color={colors.primary} />
+      </View>
+      <View style={styles.infoRowContent}>
+        <Text style={[styles.infoRowLabel, { color: colors.subtext }]}>
+          {label}
+        </Text>
+        <Text style={[styles.infoRowValue, { color: colors.text }]}>
+          {value || "No especificado"}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export default function PerfilScreen() {
   const notify = useAlert();
+  const { colors, isDark } = useTheme();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editando, setEditando] = useState(false);
   const [rolActivo, setRolActivo] = useState<string>("atleta");
   const [perfil, setPerfil] = useState<PerfilData | null>(null);
   const [prefijos, setPrefijos] = useState<PrefijoOption[]>([]);
   const [modalPrefijoVisible, setModalPrefijoVisible] = useState(false);
 
-  // Estados de formulario
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
   const [correo, setCorreo] = useState("");
@@ -40,10 +70,32 @@ export default function PerfilScreen() {
   const [telefonoNumero, setTelefonoNumero] = useState("");
   const [fotoNuevaUri, setFotoNuevaUri] = useState<string | null>(null);
 
-  // Campos específicos
   const [observacionesAtleta, setObservacionesAtleta] = useState("");
   const [experienciaAnios, setExperienciaAnios] = useState("");
   const [certificaciones, setCertificaciones] = useState("");
+
+  const sincronizarFormulario = (p: PerfilData) => {
+    setNombre(p.nombre || "");
+    setApellido(p.apellido || "");
+    setCorreo(p.correo || "");
+    setDireccion(p.direccion || "");
+    setPrefijoId(p.telefono?.prefijo_id ?? undefined);
+    setTelefonoNumero(p.telefono?.numero ? String(p.telefono.numero) : "");
+    setFotoNuevaUri(null);
+
+    if (p.atleta) {
+      setObservacionesAtleta(p.atleta.observaciones || "");
+    }
+    if (p.entrenador) {
+      setExperienciaAnios(
+        p.entrenador.experiencia_anios !== null &&
+          p.entrenador.experiencia_anios !== undefined
+          ? String(p.entrenador.experiencia_anios)
+          : "",
+      );
+      setCertificaciones(p.entrenador.certificaciones || "");
+    }
+  };
 
   const cargarDatos = async () => {
     try {
@@ -55,27 +107,7 @@ export default function PerfilScreen() {
       const p = res.data;
       setPerfil(p);
       setPrefijos(res.prefijos_disponibles || []);
-
-      setNombre(p.nombre || "");
-      setApellido(p.apellido || "");
-      setCorreo(p.correo || "");
-      setDireccion(p.direccion || "");
-      setPrefijoId(p.telefono?.prefijo_id ?? undefined);
-      setTelefonoNumero(p.telefono?.numero ? String(p.telefono.numero) : "");
-      setFotoNuevaUri(null);
-
-      if (p.atleta) {
-        setObservacionesAtleta(p.atleta.observaciones || "");
-      }
-      if (p.entrenador) {
-        setExperienciaAnios(
-          p.entrenador.experiencia_anios !== null &&
-            p.entrenador.experiencia_anios !== undefined
-            ? String(p.entrenador.experiencia_anios)
-            : "",
-        );
-        setCertificaciones(p.entrenador.certificaciones || "");
-      }
+      sincronizarFormulario(p);
     } catch (error: any) {
       const msg =
         error.response?.data?.message || "No se pudo cargar el perfil.";
@@ -90,6 +122,8 @@ export default function PerfilScreen() {
   }, []);
 
   const handleSeleccionarFoto = async () => {
+    if (!editando) return;
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       notify.warning(
@@ -109,6 +143,13 @@ export default function PerfilScreen() {
     if (!resultado.canceled && resultado.assets[0]?.uri) {
       setFotoNuevaUri(resultado.assets[0].uri);
     }
+  };
+
+  const handleCancelarEdicion = () => {
+    if (perfil) {
+      sincronizarFormulario(perfil);
+    }
+    setEditando(false);
   };
 
   const esEntrenador = rolActivo === "entrenador";
@@ -137,7 +178,6 @@ export default function PerfilScreen() {
         formData.append("telefono", telefonoNumero.trim());
       }
 
-      // Adjuntar archivo de imagen si seleccionó una nueva
       if (fotoNuevaUri) {
         const nombreArchivo = fotoNuevaUri.split("/").pop() || "perfil.jpg";
         const extension = nombreArchivo.split(".").pop() || "jpg";
@@ -150,7 +190,6 @@ export default function PerfilScreen() {
         } as any);
       }
 
-      // Ficha técnica según el modo activo
       if (!esEntrenador && perfil?.atleta) {
         formData.append("observaciones_atleta", observacionesAtleta.trim());
       }
@@ -168,6 +207,11 @@ export default function PerfilScreen() {
       await AsyncStorage.setItem("nombre", nombre.trim());
       await AsyncStorage.setItem("apellido", apellido.trim());
 
+      if (fotoNuevaUri) {
+        await AsyncStorage.setItem("foto_perfil_url", fotoNuevaUri);
+      }
+
+      setEditando(false);
       cargarDatos();
     } catch (error: any) {
       const msg =
@@ -180,10 +224,13 @@ export default function PerfilScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <BackgroundWatermark opacity={0.06} />
-        <ActivityIndicator size="large" color="#0284c7" />
-      </View>
+      <LinearGradient
+        colors={colors.screenGradient}
+        style={styles.centerContainer}
+      >
+        <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
+        <ActivityIndicator size="large" color={colors.primary} />
+      </LinearGradient>
     );
   }
 
@@ -191,21 +238,33 @@ export default function PerfilScreen() {
   const uriFotoMostrar = fotoNuevaUri || perfil?.foto_perfil_url;
 
   return (
-    <View style={styles.container}>
-      <BackgroundWatermark opacity={0.06} />
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
       <ScrollView
         style={styles.scrollArea}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* TARJETA CABECERA PERFIL */}
-        <View style={styles.headerCard}>
+        {/* CABECERA PERFIL */}
+        <View
+          style={[
+            styles.headerCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.avatarWrapper}>
             <TouchableOpacity
-              style={styles.avatarCircle}
+              style={[
+                styles.avatarCircle,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
+              ]}
               onPress={handleSeleccionarFoto}
-              activeOpacity={0.8}
+              activeOpacity={editando ? 0.8 : 1}
+              disabled={!editando}
             >
               {uriFotoMostrar ? (
                 <Image
@@ -216,43 +275,43 @@ export default function PerfilScreen() {
                 <Ionicons
                   name={esEntrenador ? "clipboard" : "person"}
                   size={36}
-                  color="#0284c7"
+                  color={colors.primary}
                 />
               )}
             </TouchableOpacity>
 
-            {/* BOTÓN CAMBIAR FOTO */}
-            <TouchableOpacity
-              style={styles.editPhotoBadge}
-              onPress={handleSeleccionarFoto}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="camera" size={14} color="#ffffff" />
-            </TouchableOpacity>
+            {editando && (
+              <TouchableOpacity
+                style={[
+                  styles.editPhotoBadge,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={handleSeleccionarFoto}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="camera" size={13} color="#ffffff" />
+              </TouchableOpacity>
+            )}
           </View>
 
           <View style={styles.headerInfo}>
-            <Text style={styles.headerName}>
+            <Text style={[styles.headerName, { color: colors.text }]}>
               {perfil?.nombre} {perfil?.apellido}
             </Text>
-            <Text style={styles.headerCedula}>{perfil?.cedula_completa}</Text>
+            <Text style={[styles.headerCedula, { color: colors.subtext }]}>
+              {perfil?.cedula_completa}
+            </Text>
             <View style={styles.badgeRow}>
               <View
                 style={[
                   styles.roleBadge,
-                  esEntrenador
-                    ? styles.roleBadgeEntrenador
-                    : styles.roleBadgeAtleta,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.border,
+                  },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.roleBadgeText,
-                    esEntrenador
-                      ? styles.roleBadgeTextEntrenador
-                      : styles.roleBadgeTextAtleta,
-                  ]}
-                >
+                <Text style={[styles.roleBadgeText, { color: colors.primary }]}>
                   MODO {rolActivo.toUpperCase()}
                 </Text>
               </View>
@@ -260,194 +319,465 @@ export default function PerfilScreen() {
           </View>
         </View>
 
-        {/* SECCIÓN: INFORMACIÓN PERSONAL */}
-        <Text style={styles.sectionTitle}>Información Personal</Text>
-        <View style={styles.card}>
-          <View style={styles.rowTwoInputs}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>Nombre</Text>
-              <TextInput
-                style={styles.input}
-                value={nombre}
-                onChangeText={setNombre}
-                placeholder="Nombre"
-                placeholderTextColor="#94a3b8"
-                editable={!saving}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>Apellido</Text>
-              <TextInput
-                style={styles.input}
-                value={apellido}
-                onChangeText={setApellido}
-                placeholder="Apellido"
-                placeholderTextColor="#94a3b8"
-                editable={!saving}
-              />
-            </View>
-          </View>
-
-          <Text style={styles.inputLabel}>Correo Electrónico</Text>
-          <TextInput
-            style={styles.input}
-            value={correo}
-            onChangeText={setCorreo}
-            placeholder="correo@ejemplo.com"
-            placeholderTextColor="#94a3b8"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            editable={!saving}
-          />
-
-          <Text style={styles.inputLabel}>Teléfono</Text>
-          <View style={styles.phoneContainer}>
-            <TouchableOpacity
-              style={styles.prefixSelector}
-              onPress={() => setModalPrefijoVisible(true)}
-              disabled={saving}
-            >
-              <Text style={styles.prefixText}>
-                {prefijoSeleccionado ? prefijoSeleccionado.prefijo : "04XX"}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color="#64748b" />
-            </TouchableOpacity>
-            <TextInput
-              style={styles.phoneInput}
-              value={String(telefonoNumero || "")}
-              onChangeText={setTelefonoNumero}
-              placeholder="1234567"
-              placeholderTextColor="#94a3b8"
-              keyboardType="phone-pad"
-              maxLength={8}
-              editable={!saving}
-            />
-          </View>
-
-          <Text style={styles.inputLabel}>Dirección de Habitación</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={direccion}
-            onChangeText={setDireccion}
-            placeholder="Dirección completa"
-            placeholderTextColor="#94a3b8"
-            multiline
-            editable={!saving}
-          />
-        </View>
-
-        {/* SECCIÓN TÉCNICA: SOLO ATLETA */}
-        {!esEntrenador && perfil?.atleta && (
+        {/* MODO SOLO VISTA */}
+        {!editando ? (
           <>
-            <Text style={styles.sectionTitle}>Ficha Técnica del Atleta</Text>
-            <View style={styles.card}>
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoBlockLabel}>Disciplinas:</Text>
-                <Text style={styles.infoBlockValue}>
-                  {perfil.atleta.disciplinas.length > 0
-                    ? perfil.atleta.disciplinas.join(", ")
-                    : "Sin disciplinas asignadas"}
-                </Text>
-              </View>
-
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoBlockLabel}>Club / Instituto:</Text>
-                <Text style={styles.infoBlockValue}>
-                  {perfil.atleta.clubes.length > 0
-                    ? perfil.atleta.clubes.join(", ")
-                    : "No registrado en club"}
-                </Text>
-              </View>
-
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoBlockLabel}>Entrenador a Cargo:</Text>
-                <Text style={styles.infoBlockValue}>
-                  {perfil.atleta.entrenadores.length > 0
-                    ? perfil.atleta.entrenadores.join(", ")
-                    : "Sin entrenador asignado"}
-                </Text>
-              </View>
-
-              <Text style={styles.inputLabel}>
-                Observaciones / Notas Médicas
-              </Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                value={observacionesAtleta}
-                onChangeText={setObservacionesAtleta}
-                placeholder="Observaciones de entrenamiento o salud"
-                placeholderTextColor="#94a3b8"
-                multiline
-                editable={!saving}
-              />
-            </View>
-          </>
-        )}
-
-        {/* SECCIÓN TÉCNICA: SOLO ENTRENADOR */}
-        {esEntrenador && perfil?.entrenador && (
-          <>
-            <Text style={styles.sectionTitle}>
-              Ficha Técnica del Entrenador
+            <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+              Información Personal
             </Text>
-            <View style={styles.card}>
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoBlockLabel}>Disciplina Principal:</Text>
-                <Text style={styles.infoBlockValue}>
-                  {perfil.entrenador.disciplina}
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <InfoItem
+                icon="person-outline"
+                label="Nombre"
+                value={perfil?.nombre}
+                colors={colors}
+              />
+              <InfoItem
+                icon="person-outline"
+                label="Apellido"
+                value={perfil?.apellido}
+                colors={colors}
+              />
+              <InfoItem
+                icon="mail-outline"
+                label="Correo Electrónico"
+                value={perfil?.correo}
+                colors={colors}
+              />
+              <InfoItem
+                icon="call-outline"
+                label="Teléfono"
+                value={perfil?.telefono?.completo || "No registrado"}
+                colors={colors}
+              />
+              <InfoItem
+                icon="location-outline"
+                label="Dirección de Habitación"
+                value={perfil?.direccion}
+                colors={colors}
+              />
+              <InfoItem
+                icon="map-outline"
+                label="Comunidad / Sector"
+                value={perfil?.comunidad}
+                colors={colors}
+              />
+              <InfoItem
+                icon="navigate-outline"
+                label="Parroquia"
+                value={perfil?.parroquia}
+                colors={colors}
+              />
+            </View>
+
+            {!esEntrenador && perfil?.atleta && (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Ficha Técnica del Atleta
                 </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <InfoItem
+                    icon="barbell-outline"
+                    label="Disciplinas"
+                    value={
+                      perfil.atleta.disciplinas.length > 0
+                        ? perfil.atleta.disciplinas.join(", ")
+                        : "Sin disciplinas asignadas"
+                    }
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="shield-outline"
+                    label="Club / Escuela"
+                    value={
+                      perfil.atleta.clubes.length > 0
+                        ? perfil.atleta.clubes.join(", ")
+                        : "No registrado en club"
+                    }
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="people-outline"
+                    label="Entrenador a Cargo"
+                    value={
+                      perfil.atleta.entrenadores.length > 0
+                        ? perfil.atleta.entrenadores.join(", ")
+                        : "Sin entrenador asignado"
+                    }
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="document-text-outline"
+                    label="Observaciones"
+                    value={perfil.atleta.observaciones}
+                    colors={colors}
+                  />
+                </View>
+              </>
+            )}
+
+            {esEntrenador && perfil?.entrenador && (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Ficha Técnica del Entrenador
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <InfoItem
+                    icon="trophy-outline"
+                    label="Disciplina Principal"
+                    value={perfil.entrenador.disciplina}
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="business-outline"
+                    label="Sedes de Trabajo"
+                    value={
+                      perfil.entrenador.sedes.length > 0
+                        ? perfil.entrenador.sedes.join(", ")
+                        : "No asignadas"
+                    }
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="time-outline"
+                    label="Años de Experiencia"
+                    value={
+                      perfil.entrenador.experiencia_anios !== null
+                        ? `${perfil.entrenador.experiencia_anios} años`
+                        : "No especificado"
+                    }
+                    colors={colors}
+                  />
+                  <InfoItem
+                    icon="ribbon-outline"
+                    label="Certificaciones"
+                    value={perfil.entrenador.certificaciones}
+                    colors={colors}
+                  />
+                </View>
+              </>
+            )}
+
+            <TouchableOpacity
+              style={[
+                styles.primaryActionButton,
+                {
+                  backgroundColor: colors.primary,
+                  shadowColor: colors.primary,
+                },
+              ]}
+              onPress={() => setEditando(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="create-outline" size={18} color="#ffffff" />
+              <Text style={styles.primaryActionButtonText}>
+                Actualizar Datos
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          /* MODO EDICIÓN */
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+              Editar Información Personal
+            </Text>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.rowTwoInputs}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                    Nombre
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    value={nombre}
+                    onChangeText={setNombre}
+                    placeholder="Nombre"
+                    placeholderTextColor={colors.subtext}
+                    editable={!saving}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                    Apellido
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    value={apellido}
+                    onChangeText={setApellido}
+                    placeholder="Apellido"
+                    placeholderTextColor={colors.subtext}
+                    editable={!saving}
+                  />
+                </View>
               </View>
 
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoBlockLabel}>Sedes de Trabajo:</Text>
-                <Text style={styles.infoBlockValue}>
-                  {perfil.entrenador.sedes.length > 0
-                    ? perfil.entrenador.sedes.join(", ")
-                    : "No asignadas"}
-                </Text>
-              </View>
-
-              <Text style={styles.inputLabel}>Años de Experiencia</Text>
+              <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                Correo Electrónico
+              </Text>
               <TextInput
-                style={styles.input}
-                value={experienciaAnios}
-                onChangeText={setExperienciaAnios}
-                placeholder="Ej: 5"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+                value={correo}
+                onChangeText={setCorreo}
+                placeholder="correo@ejemplo.com"
+                placeholderTextColor={colors.subtext}
+                keyboardType="email-address"
+                autoCapitalize="none"
                 editable={!saving}
               />
 
-              <Text style={styles.inputLabel}>Certificaciones y Títulos</Text>
+              <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                Teléfono
+              </Text>
+              <View style={styles.phoneContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.prefixSelector,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => setModalPrefijoVisible(true)}
+                  disabled={saving}
+                >
+                  <Text style={[styles.prefixText, { color: colors.text }]}>
+                    {prefijoSeleccionado ? prefijoSeleccionado.prefijo : "04XX"}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={14}
+                    color={colors.subtext}
+                  />
+                </TouchableOpacity>
+                <TextInput
+                  style={[
+                    styles.phoneInput,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={String(telefonoNumero || "")}
+                  onChangeText={setTelefonoNumero}
+                  placeholder="1234567"
+                  placeholderTextColor={colors.subtext}
+                  keyboardType="phone-pad"
+                  maxLength={8}
+                  editable={!saving}
+                />
+              </View>
+
+              <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                Dirección de Habitación
+              </Text>
               <TextInput
-                style={[styles.input, styles.textArea]}
-                value={certificaciones}
-                onChangeText={setCertificaciones}
-                placeholder="Certificaciones o títulos deportivos"
-                placeholderTextColor="#94a3b8"
+                style={[
+                  styles.input,
+                  styles.textArea,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+                value={direccion}
+                onChangeText={setDireccion}
+                placeholder="Dirección completa"
+                placeholderTextColor={colors.subtext}
                 multiline
                 editable={!saving}
               />
             </View>
+
+            {!esEntrenador && perfil?.atleta && (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Editar Ficha del Atleta
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                    Observaciones / Notas Médicas
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      styles.textArea,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    value={observacionesAtleta}
+                    onChangeText={setObservacionesAtleta}
+                    placeholder="Observaciones de salud o rendimiento"
+                    placeholderTextColor={colors.subtext}
+                    multiline
+                    editable={!saving}
+                  />
+                </View>
+              </>
+            )}
+
+            {esEntrenador && perfil?.entrenador && (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Editar Ficha del Entrenador
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                    Años de Experiencia
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    value={experienciaAnios}
+                    onChangeText={setExperienciaAnios}
+                    placeholder="Ej: 5"
+                    placeholderTextColor={colors.subtext}
+                    keyboardType="numeric"
+                    editable={!saving}
+                  />
+
+                  <Text style={[styles.inputLabel, { color: colors.subtext }]}>
+                    Certificaciones y Títulos
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      styles.textArea,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    value={certificaciones}
+                    onChangeText={setCertificaciones}
+                    placeholder="Títulos o especializaciones"
+                    placeholderTextColor={colors.subtext}
+                    multiline
+                    editable={!saving}
+                  />
+                </View>
+              </>
+            )}
+
+            <View style={styles.editActionRow}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelButton,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={handleCancelarEdicion}
+                disabled={saving}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[styles.cancelButtonText, { color: colors.subtext }]}
+                >
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  {
+                    backgroundColor: colors.primary,
+                    shadowColor: colors.primary,
+                  },
+                  saving && { opacity: 0.6 },
+                ]}
+                onPress={handleGuardar}
+                disabled={saving}
+                activeOpacity={0.8}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <Text style={styles.saveButtonText}>Guardar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </>
         )}
-
-        {/* BOTÓN GUARDAR CAMBIOS */}
-        <TouchableOpacity
-          style={[styles.saveButton, saving && { opacity: 0.6 }]}
-          onPress={handleGuardar}
-          disabled={saving}
-          activeOpacity={0.8}
-        >
-          {saving ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.saveButtonText}>Guardar Cambios</Text>
-          )}
-        </TouchableOpacity>
       </ScrollView>
 
-      {/* MODAL SELECCIÓN DE PREFIJO */}
+      {/* MODAL PREFIJO */}
       <Modal
         visible={modalPrefijoVisible}
         transparent={true}
@@ -459,14 +789,28 @@ export default function PerfilScreen() {
           activeOpacity={1}
           onPress={() => setModalPrefijoVisible(false)}
         >
-          <View style={styles.prefixModalCard}>
-            <Text style={styles.prefixModalTitle}>Selecciona tu Prefijo</Text>
+          <View
+            style={[
+              styles.prefixModalCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.prefixModalTitle, { color: colors.text }]}>
+              Selecciona tu Prefijo
+            </Text>
             {prefijos.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={[
                   styles.prefixOption,
-                  prefijoId === item.id && styles.prefixOptionSelected,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                  prefijoId === item.id && {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.primary,
+                  },
                 ]}
                 onPress={() => {
                   setPrefijoId(item.id);
@@ -476,32 +820,38 @@ export default function PerfilScreen() {
                 <Text
                   style={[
                     styles.prefixOptionText,
-                    prefijoId === item.id && styles.prefixOptionTextSelected,
+                    { color: colors.text },
+                    prefijoId === item.id && {
+                      color: colors.primary,
+                      fontWeight: "700",
+                    },
                   ]}
                 >
                   {item.prefijo}
                 </Text>
                 {prefijoId === item.id && (
-                  <Ionicons name="checkmark-circle" size={18} color="#0284c7" />
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color={colors.primary}
+                  />
                 )}
               </TouchableOpacity>
             ))}
           </View>
         </TouchableOpacity>
       </Modal>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     position: "relative",
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -516,15 +866,13 @@ const styles = StyleSheet.create({
   headerCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#ffffff",
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     marginBottom: 16,
-    shadowColor: "#0284c7",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
   },
@@ -536,9 +884,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: "#e0f2fe",
     borderWidth: 1.5,
-    borderColor: "#93c5fd",
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
@@ -551,7 +897,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: -2,
     right: -2,
-    backgroundColor: "#0284c7",
     width: 24,
     height: 24,
     borderRadius: 12,
@@ -567,11 +912,9 @@ const styles = StyleSheet.create({
   headerName: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   headerCedula: {
     fontSize: 12,
-    color: "#64748b",
     marginTop: 2,
     fontWeight: "600",
   },
@@ -586,37 +929,21 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  roleBadgeAtleta: {
-    backgroundColor: "#f0fdf4",
-    borderColor: "#bbf7d0",
-  },
-  roleBadgeEntrenador: {
-    backgroundColor: "#eff6ff",
-    borderColor: "#bfdbfe",
-  },
   roleBadgeText: {
     fontSize: 10,
     fontWeight: "700",
   },
-  roleBadgeTextAtleta: {
-    color: "#16a34a",
-  },
-  roleBadgeTextEntrenador: {
-    color: "#0284c7",
-  },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "bold",
-    color: "#334155",
     marginBottom: 8,
-    marginTop: 10,
+    marginTop: 6,
     textTransform: "uppercase",
+    letterSpacing: 0.4,
   },
   card: {
-    backgroundColor: "#ffffff",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     padding: 16,
     marginBottom: 14,
     shadowColor: "#000",
@@ -624,6 +951,86 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+  },
+  infoRowIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+    marginTop: 2,
+  },
+  infoRowContent: {
+    flex: 1,
+  },
+  infoRowLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  infoRowValue: {
+    fontSize: 13.5,
+    fontWeight: "600",
+  },
+  primaryActionButton: {
+    flexDirection: "row",
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+    marginBottom: 20,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  primaryActionButtonText: {
+    color: "#ffffff",
+    fontSize: 14.5,
+    fontWeight: "bold",
+  },
+  editActionRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+    marginBottom: 20,
+  },
+  cancelButton: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  cancelButtonText: {
+    fontSize: 14.5,
+    fontWeight: "bold",
+  },
+  saveButton: {
+    flex: 1.5,
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  saveButtonText: {
+    color: "#ffffff",
+    fontSize: 14.5,
+    fontWeight: "bold",
   },
   rowTwoInputs: {
     flexDirection: "row",
@@ -633,18 +1040,14 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#475569",
     marginBottom: 4,
   },
   input: {
-    backgroundColor: "#f8fafc",
     borderWidth: 1,
-    borderColor: "#cbd5e1",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
-    color: "#0f172a",
     marginBottom: 10,
   },
   textArea: {
@@ -660,9 +1063,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#f8fafc",
     borderWidth: 1,
-    borderColor: "#cbd5e1",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 9,
@@ -671,56 +1072,18 @@ const styles = StyleSheet.create({
   prefixText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#0f172a",
   },
   phoneInput: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     borderWidth: 1,
-    borderColor: "#cbd5e1",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
-    color: "#0f172a",
-  },
-  infoBlock: {
-    marginBottom: 10,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
-  },
-  infoBlockLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#0284c7",
-    marginBottom: 2,
-  },
-  infoBlockValue: {
-    fontSize: 13,
-    color: "#334155",
-  },
-  saveButton: {
-    backgroundColor: "#0284c7",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-    marginBottom: 20,
-    shadowColor: "#0284c7",
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  saveButtonText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "bold",
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -728,15 +1091,14 @@ const styles = StyleSheet.create({
   prefixModalCard: {
     width: "100%",
     maxWidth: 280,
-    backgroundColor: "#ffffff",
     borderRadius: 16,
     padding: 18,
+    borderWidth: 1,
     elevation: 8,
   },
   prefixModalTitle: {
     fontSize: 15,
     fontWeight: "bold",
-    color: "#0f172a",
     marginBottom: 12,
     textAlign: "center",
   },
@@ -747,22 +1109,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
-    backgroundColor: "#f8fafc",
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-  },
-  prefixOptionSelected: {
-    backgroundColor: "#eff6ff",
-    borderColor: "#bae6fd",
   },
   prefixOptionText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#334155",
-  },
-  prefixOptionTextSelected: {
-    color: "#0284c7",
-    fontWeight: "700",
   },
 });

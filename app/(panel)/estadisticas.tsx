@@ -10,8 +10,11 @@ import {
   View,
 } from "react-native";
 import ConfettiCannon from "react-native-confetti-cannon";
+import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MotivacionService } from "@/services/motivacion.service";
+import { useTheme } from "@/context/ThemeContext";
+import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 interface RegistroHistorial {
   id?: number;
@@ -29,6 +32,8 @@ interface ResumenEstadisticas {
 }
 
 export default function EstadisticasAtletaScreen() {
+  const { colors, isDark } = useTheme();
+
   const [loading, setLoading] = useState(true);
   const [historial, setHistorial] = useState<RegistroHistorial[]>([]);
   const [resumen, setResumen] = useState<ResumenEstadisticas | null>(null);
@@ -73,8 +78,8 @@ export default function EstadisticasAtletaScreen() {
       case 5:
         return {
           label: "Excelente",
-          bg: "#d1fae5",
-          text: "#065f46",
+          bg: isDark ? "#064e3b" : "#d1fae5",
+          text: isDark ? "#6ee7b7" : "#065f46",
           barColor: "#10b981",
           emoji: "🤩",
           altura: "100%",
@@ -83,8 +88,8 @@ export default function EstadisticasAtletaScreen() {
       case 4:
         return {
           label: "Muy Bien",
-          bg: "#a7f3d0",
-          text: "#047857",
+          bg: isDark ? "#065f46" : "#a7f3d0",
+          text: isDark ? "#a7f3d0" : "#047857",
           barColor: "#059669",
           emoji: "🙂",
           altura: "80%",
@@ -93,9 +98,9 @@ export default function EstadisticasAtletaScreen() {
       case 3:
         return {
           label: "Bien",
-          bg: "#dbeafe",
-          text: "#1e40af",
-          barColor: "#3b82f6",
+          bg: isDark ? colors.primarySoft : "#dbeafe",
+          text: isDark ? "#93c5fd" : "#1e40af",
+          barColor: colors.primary,
           emoji: "😐",
           altura: "60%",
           valor: 60,
@@ -103,8 +108,8 @@ export default function EstadisticasAtletaScreen() {
       case 2:
         return {
           label: "Regular",
-          bg: "#fed7aa",
-          text: "#c2410c",
+          bg: isDark ? "#431407" : "#fed7aa",
+          text: isDark ? "#fdba74" : "#c2410c",
           barColor: "#ea580c",
           emoji: "😕",
           altura: "40%",
@@ -113,8 +118,8 @@ export default function EstadisticasAtletaScreen() {
       case 1:
         return {
           label: "Mal",
-          bg: "#fecaca",
-          text: "#b91c1c",
+          bg: isDark ? "#450a0a" : "#fecaca",
+          text: isDark ? "#fca5a5" : "#b91c1c",
           barColor: "#dc2626",
           emoji: "😢",
           altura: "25%",
@@ -123,9 +128,9 @@ export default function EstadisticasAtletaScreen() {
       default:
         return {
           label: "Sin registro",
-          bg: "#f1f5f9",
-          text: "#64748b",
-          barColor: "#94a3b8",
+          bg: colors.inputBg,
+          text: colors.subtext,
+          barColor: colors.border,
           emoji: "❓",
           altura: "20%",
           valor: 0,
@@ -254,9 +259,13 @@ export default function EstadisticasAtletaScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#3b82f6" />
-      </View>
+      <LinearGradient
+        colors={colors.screenGradient}
+        style={styles.loaderContainer}
+      >
+        <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
+        <ActivityIndicator size="large" color={colors.primary} />
+      </LinearGradient>
     );
   }
 
@@ -300,7 +309,9 @@ export default function EstadisticasAtletaScreen() {
   const historialFiltrado = obtenerHistorialFiltrado();
 
   return (
-    <ScrollView style={styles.container}>
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
+
       <ConfettiCannon
         ref={confettiRef}
         count={200}
@@ -309,258 +320,414 @@ export default function EstadisticasAtletaScreen() {
         fadeOut={true}
       />
 
-      <Text style={styles.title}>Mi Rendimiento</Text>
-      <Text style={styles.subtitle}>
-        Historial de tus estados de ánimo y energía
-      </Text>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.title, { color: colors.text }]}>
+          Mi Rendimiento
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.subtext }]}>
+          Historial de tus estados de ánimo y energía
+        </Text>
 
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Balance de Energía Diario</Text>
-          <View style={styles.badgeReportes}>
-            <Text style={styles.textoBadgeReportes}>
-              ÚLTIMOS {ultimosReportes.length} REPORTES
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Balance de Energía Diario
             </Text>
-          </View>
-        </View>
-
-        {ultimosReportes.length === 0 ? (
-          <Text style={styles.emptyTextGrafica}>
-            No hay suficientes datos para la gráfica.
-          </Text>
-        ) : (
-          <View style={styles.graficaContenedor}>
-            <View style={styles.ejeY}>
-              <Text style={styles.emojiEje}>🤩</Text>
-              <Text style={styles.emojiEje}>🙂</Text>
-              <Text style={styles.emojiEje}>😐</Text>
-              <Text style={styles.emojiEje}>😕</Text>
-              <Text style={styles.emojiEje}>😢</Text>
-            </View>
-
-            <View style={styles.columnasContenedor}>
-              {ultimosReportes.map((item, index) => {
-                const nivel = item.nivel_id || item.nivel_animo || 3;
-                const estilo = obtenerEstiloAnimo(nivel);
-                const fechaCorta = formatearFechaCorta(item.created_at);
-
-                return (
-                  <View key={index} style={styles.columnaGrupo}>
-                    <View style={styles.barraTrack}>
-                      <View
-                        style={[
-                          styles.barraVertical,
-                          {
-                            height: estilo.altura as any,
-                            backgroundColor: estilo.barColor,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.etiquetaFecha}>{fechaCorta}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {!comparativa.sinDatos && (
-          <View style={styles.comparativaContainer}>
-            <Text style={styles.comparativaTextoLabel}>Vs. semana pasada:</Text>
             <View
               style={[
-                styles.comparativaBadge,
-                { backgroundColor: comparativa.subio ? "#d1fae5" : "#fecaca" },
+                styles.badgeReportes,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
               ]}
             >
               <Text
+                style={[styles.textoBadgeReportes, { color: colors.primary }]}
+              >
+                ÚLTIMOS {ultimosReportes.length} REPORTES
+              </Text>
+            </View>
+          </View>
+
+          {ultimosReportes.length === 0 ? (
+            <Text style={[styles.emptyTextGrafica, { color: colors.subtext }]}>
+              No hay suficientes datos para la gráfica.
+            </Text>
+          ) : (
+            <View
+              style={[
+                styles.graficaContenedor,
+                { borderBottomColor: colors.border },
+              ]}
+            >
+              <View style={styles.ejeY}>
+                <Text style={styles.emojiEje}>🤩</Text>
+                <Text style={styles.emojiEje}>🙂</Text>
+                <Text style={styles.emojiEje}>😐</Text>
+                <Text style={styles.emojiEje}>😕</Text>
+                <Text style={styles.emojiEje}>😢</Text>
+              </View>
+
+              <View style={styles.columnasContenedor}>
+                {ultimosReportes.map((item, index) => {
+                  const nivel = item.nivel_id || item.nivel_animo || 3;
+                  const estilo = obtenerEstiloAnimo(nivel);
+                  const fechaCorta = formatearFechaCorta(item.created_at);
+
+                  return (
+                    <View key={index} style={styles.columnaGrupo}>
+                      <View
+                        style={[
+                          styles.barraTrack,
+                          { backgroundColor: colors.inputBg },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.barraVertical,
+                            {
+                              height: estilo.altura as any,
+                              backgroundColor: estilo.barColor,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.etiquetaFecha,
+                          { color: colors.subtext },
+                        ]}
+                      >
+                        {fechaCorta}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {!comparativa.sinDatos && (
+            <View style={styles.comparativaContainer}>
+              <Text
                 style={[
-                  styles.comparativaBadgeText,
-                  { color: comparativa.subio ? "#065f46" : "#b91c1c" },
+                  styles.comparativaTextoLabel,
+                  { color: colors.subtext },
                 ]}
               >
-                {comparativa.subio ? "↑" : "↓"} {comparativa.diferencia}%
+                Vs. semana pasada:
+              </Text>
+              <View
+                style={[
+                  styles.comparativaBadge,
+                  {
+                    backgroundColor: comparativa.subio
+                      ? isDark
+                        ? "#064e3b"
+                        : "#d1fae5"
+                      : isDark
+                        ? "#450a0a"
+                        : "#fecaca",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.comparativaBadgeText,
+                    {
+                      color: comparativa.subio
+                        ? isDark
+                          ? "#6ee7b7"
+                          : "#065f46"
+                        : isDark
+                          ? "#fca5a5"
+                          : "#b91c1c",
+                    },
+                  ]}
+                >
+                  {comparativa.subio ? "↑" : "↓"} {comparativa.diferencia}%
+                </Text>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.resumenDobleContainer}>
+            <View
+              style={[
+                styles.tarjetaResumenMitad,
+                { backgroundColor: colors.inputBg, borderColor: colors.border },
+              ]}
+            >
+              <View>
+                <Text
+                  style={[styles.textoResumenTitulo, { color: colors.text }]}
+                >
+                  Rendimiento
+                </Text>
+                <Text
+                  style={[styles.textoResumenSub, { color: colors.subtext }]}
+                >
+                  Promedio general
+                </Text>
+              </View>
+              <Text style={[styles.textoDatoAzul, { color: colors.primary }]}>
+                {promedioRendimiento}%
               </Text>
             </View>
-          </View>
-        )}
-
-        <View style={styles.resumenDobleContainer}>
-          <View style={styles.tarjetaResumenMitad}>
-            <View>
-              <Text style={styles.textoResumenTitulo}>Rendimiento</Text>
-              <Text style={styles.textoResumenSub}>Promedio general</Text>
-            </View>
-            <Text style={styles.textoDatoAzul}>{promedioRendimiento}%</Text>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handlePresionarRacha}
-            style={[
-              styles.tarjetaResumenMitad,
-              rachaDias >= 10 && styles.tarjetaRachaEspecial,
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.textoResumenTitulo}>
-                {rachaDias >= 10 ? "🏆 Logro" : "Racha actual"}
-              </Text>
-              <Text style={styles.textoResumenSub} numberOfLines={1}>
-                {rachaDias >= 10 ? "Constancia de Acero" : "Días seguidos"}
-              </Text>
-            </View>
-            <Text style={styles.textoDatoNaranja}>
-              {rachaDias >= 10
-                ? `🌟 ${rachaDias} días`
-                : `🔥 ${rachaDias} días`}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContentCard}>
-            <Text style={styles.modalTitle}>¡Felicidades!</Text>
-            <Text style={styles.modalGiftEmoji}>🎁</Text>
-            <Text style={styles.modalSubtitle}>
-              Has alcanzado los 10 días de racha continua. Tu constancia de
-              acero es inspiradora. ¡Sigue así!
-            </Text>
 
             <TouchableOpacity
-              style={styles.modalButton}
               activeOpacity={0.8}
-              onPress={handleTocarRegalo}
+              onPress={handlePresionarRacha}
+              style={[
+                styles.tarjetaResumenMitad,
+                { backgroundColor: colors.inputBg, borderColor: colors.border },
+                rachaDias >= 10 && styles.tarjetaRachaEspecial,
+              ]}
             >
-              <Text style={styles.modalButtonText}>Toca! Toca!</Text>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[styles.textoResumenTitulo, { color: colors.text }]}
+                >
+                  {rachaDias >= 10 ? "🏆 Logro" : "Racha actual"}
+                </Text>
+                <Text
+                  style={[styles.textoResumenSub, { color: colors.subtext }]}
+                  numberOfLines={1}
+                >
+                  {rachaDias >= 10 ? "Constancia de Acero" : "Días seguidos"}
+                </Text>
+              </View>
+              <Text style={styles.textoDatoNaranja}>
+                {rachaDias >= 10
+                  ? `🌟 ${rachaDias} días`
+                  : `🔥 ${rachaDias} días`}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
 
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Historial Reciente</Text>
-        <View style={styles.filtroContainer}>
-          <TouchableOpacity
-            style={[
-              styles.filtroBoton,
-              filtroHistorial === "todos" && styles.filtroBotonActivo,
-            ]}
-            onPress={() => setFiltroHistorial("todos")}
-          >
-            <Text
+        {/* MODAL RECOMPENSA */}
+        <Modal
+          animationType="fade"
+          transparent={true}
+          visible={modalVisible}
+          onRequestClose={() => setModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
               style={[
-                styles.filtroTexto,
-                filtroHistorial === "todos" && styles.filtroTextoActivo,
+                styles.modalContentCard,
+                { backgroundColor: colors.card, borderColor: colors.primary },
               ]}
             >
-              Todos
-            </Text>
-          </TouchableOpacity>
+              <Text style={styles.modalTitle}>¡Felicidades!</Text>
+              <Text style={styles.modalGiftEmoji}>🎁</Text>
+              <Text style={[styles.modalSubtitle, { color: colors.text }]}>
+                Has alcanzado los 10 días de racha continua. Tu constancia de
+                acero es inspiradora. ¡Sigue así!
+              </Text>
 
-          <TouchableOpacity
-            style={[
-              styles.filtroBoton,
-              filtroHistorial === "semana" && styles.filtroBotonActivo,
-            ]}
-            onPress={() => setFiltroHistorial("semana")}
-          >
-            <Text
-              style={[
-                styles.filtroTexto,
-                filtroHistorial === "semana" && styles.filtroTextoActivo,
-              ]}
-            >
-              Semana
-            </Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modalButton,
+                  {
+                    backgroundColor: colors.primary,
+                    shadowColor: colors.primary,
+                  },
+                ]}
+                activeOpacity={0.8}
+                onPress={handleTocarRegalo}
+              >
+                <Text style={styles.modalButtonText}>Toca! Toca!</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
-          <TouchableOpacity
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Historial Reciente
+          </Text>
+          <View
             style={[
-              styles.filtroBoton,
-              filtroHistorial === "mes" && styles.filtroBotonActivo,
+              styles.filtroContainer,
+              { backgroundColor: colors.inputBg, borderColor: colors.border },
             ]}
-            onPress={() => setFiltroHistorial("mes")}
           >
-            <Text
+            <TouchableOpacity
               style={[
-                styles.filtroTexto,
-                filtroHistorial === "mes" && styles.filtroTextoActivo,
+                styles.filtroBoton,
+                filtroHistorial === "todos" && [
+                  styles.filtroBotonActivo,
+                  { backgroundColor: colors.card },
+                ],
               ]}
+              onPress={() => setFiltroHistorial("todos")}
             >
-              Mes
-            </Text>
-          </TouchableOpacity>
+              <Text
+                style={[
+                  styles.filtroTexto,
+                  { color: colors.subtext },
+                  filtroHistorial === "todos" && {
+                    color: colors.primary,
+                    fontWeight: "bold",
+                  },
+                ]}
+              >
+                Todos
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filtroBoton,
+                filtroHistorial === "semana" && [
+                  styles.filtroBotonActivo,
+                  { backgroundColor: colors.card },
+                ],
+              ]}
+              onPress={() => setFiltroHistorial("semana")}
+            >
+              <Text
+                style={[
+                  styles.filtroTexto,
+                  { color: colors.subtext },
+                  filtroHistorial === "semana" && {
+                    color: colors.primary,
+                    fontWeight: "bold",
+                  },
+                ]}
+              >
+                Semana
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filtroBoton,
+                filtroHistorial === "mes" && [
+                  styles.filtroBotonActivo,
+                  { backgroundColor: colors.card },
+                ],
+              ]}
+              onPress={() => setFiltroHistorial("mes")}
+            >
+              <Text
+                style={[
+                  styles.filtroTexto,
+                  { color: colors.subtext },
+                  filtroHistorial === "mes" && {
+                    color: colors.primary,
+                    fontWeight: "bold",
+                  },
+                ]}
+              >
+                Mes
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
-      {historialFiltrado.length === 0 ? (
-        <Text style={styles.emptyText}>
-          No hay registros para este período.
-        </Text>
-      ) : (
-        historialFiltrado.map((item, index) => {
-          const nivel = item.nivel_id || item.nivel_animo || 3;
-          const estilo = obtenerEstiloAnimo(nivel);
-          const porcentaje = `${estilo.valor}%`;
+        {historialFiltrado.length === 0 ? (
+          <Text style={[styles.emptyText, { color: colors.subtext }]}>
+            No hay registros para este período.
+          </Text>
+        ) : (
+          historialFiltrado.map((item, index) => {
+            const nivel = item.nivel_id || item.nivel_animo || 3;
+            const estilo = obtenerEstiloAnimo(nivel);
+            const porcentaje = `${estilo.valor}%`;
 
-          return (
-            <View key={index} style={styles.historyItem}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <View style={styles.headerItemRow}>
-                  <Text style={styles.itemAnimoTitulo}>Nivel de Energía</Text>
-                  <View
-                    style={[styles.statusBadge, { backgroundColor: estilo.bg }]}
-                  >
-                    <Text style={[styles.statusText, { color: estilo.text }]}>
-                      {estilo.label}
+            return (
+              <View
+                key={index}
+                style={[
+                  styles.historyItem,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <View style={styles.headerItemRow}>
+                    <Text
+                      style={[styles.itemAnimoTitulo, { color: colors.text }]}
+                    >
+                      Nivel de Energía
                     </Text>
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        { backgroundColor: estilo.bg },
+                      ]}
+                    >
+                      <Text style={[styles.statusText, { color: estilo.text }]}>
+                        {estilo.label}
+                      </Text>
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.barraVaciaMini}>
                   <View
                     style={[
-                      styles.barraLlenaMini,
-                      {
-                        width: porcentaje as any,
-                        backgroundColor: estilo.barColor,
-                      },
+                      styles.barraVaciaMini,
+                      { backgroundColor: colors.inputBg },
                     ]}
-                  />
-                </View>
-                <Text style={styles.porcentajeTexto}>{porcentaje}</Text>
+                  >
+                    <View
+                      style={[
+                        styles.barraLlenaMini,
+                        {
+                          width: porcentaje as any,
+                          backgroundColor: estilo.barColor,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text
+                    style={[styles.porcentajeTexto, { color: colors.subtext }]}
+                  >
+                    {porcentaje}
+                  </Text>
 
-                <Text style={styles.itemComentario}>
-                  {item.comentario || item.comentarios || "Sin comentarios"}
+                  <Text
+                    style={[styles.itemComentario, { color: colors.subtext }]}
+                  >
+                    {item.comentario || item.comentarios || "Sin comentarios"}
+                  </Text>
+                </View>
+                <Text style={[styles.itemFecha, { color: colors.subtext }]}>
+                  {item.created_at
+                    ? new Date(item.created_at).toLocaleDateString()
+                    : ""}
                 </Text>
               </View>
-              <Text style={styles.itemFecha}>
-                {item.created_at
-                  ? new Date(item.created_at).toLocaleDateString()
-                  : ""}
-              </Text>
-            </View>
-          );
-        })
-      )}
-    </ScrollView>
+            );
+          })
+        )}
+      </ScrollView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    position: "relative",
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
     padding: 16,
+    paddingBottom: 95,
   },
   loaderContainer: {
     flex: 1,
@@ -568,23 +735,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "bold",
-    color: "#1e293b",
   },
   subtitle: {
-    fontSize: 14,
-    color: "#64748b",
-    marginBottom: 20,
+    fontSize: 13,
+    marginBottom: 16,
+    marginTop: 2,
   },
   card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
     marginBottom: 20,
+    borderWidth: 1,
     shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
     elevation: 2,
   },
   cardHeaderRow: {
@@ -594,29 +760,24 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#1e293b",
   },
   badgeReportes: {
-    backgroundColor: "#fffbeb",
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: "#fef3c7",
   },
   textoBadgeReportes: {
     fontSize: 10,
     fontWeight: "bold",
-    color: "#d97706",
   },
   graficaContenedor: {
     flexDirection: "row",
     height: 180,
     alignItems: "flex-end",
     borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0",
     paddingBottom: 5,
     marginTop: 10,
   },
@@ -648,6 +809,8 @@ const styles = StyleSheet.create({
     height: "85%",
     justifyContent: "flex-end",
     alignItems: "center",
+    borderRadius: 8,
+    overflow: "hidden",
   },
   barraVertical: {
     width: "100%",
@@ -656,9 +819,8 @@ const styles = StyleSheet.create({
   },
   etiquetaFecha: {
     fontSize: 10,
-    color: "#64748b",
     marginTop: 6,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   comparativaContainer: {
     flexDirection: "row",
@@ -669,7 +831,6 @@ const styles = StyleSheet.create({
   },
   comparativaTextoLabel: {
     fontSize: 12,
-    color: "#64748b",
     fontWeight: "500",
   },
   comparativaBadge: {
@@ -689,33 +850,27 @@ const styles = StyleSheet.create({
   tarjetaResumenMitad: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "#f8fafc",
     borderRadius: 10,
     padding: 10,
     alignItems: "center",
     justifyContent: "space-between",
     borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
   tarjetaRachaEspecial: {
-    backgroundColor: "#fffbeb",
     borderColor: "#f59e0b",
     borderWidth: 1.5,
   },
   textoResumenTitulo: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#1e293b",
   },
   textoResumenSub: {
     fontSize: 10,
-    color: "#64748b",
     marginTop: 1,
   },
   textoDatoAzul: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#2563eb",
   },
   textoDatoNaranja: {
     fontSize: 13,
@@ -724,8 +879,8 @@ const styles = StyleSheet.create({
   },
   emptyTextGrafica: {
     textAlign: "center",
-    color: "#94a3b8",
     marginVertical: 30,
+    fontSize: 12,
   },
   modalOverlay: {
     flex: 1,
@@ -735,54 +890,51 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContentCard: {
-    backgroundColor: "#ffffff",
     borderRadius: 24,
     paddingVertical: 30,
     paddingHorizontal: 24,
     width: "85%",
     alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#facc15",
+    borderWidth: 2,
     shadowColor: "#000",
     shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 5,
   },
   modalTitle: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "900",
     color: "#eab308",
-    marginBottom: 20,
+    marginBottom: 10,
     textAlign: "center",
   },
   modalGiftEmoji: {
-    fontSize: 70,
+    fontSize: 64,
     marginVertical: 10,
   },
   modalSubtitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "600",
-    color: "#1e293b",
-    marginTop: 15,
-    marginBottom: 25,
+    marginTop: 10,
+    marginBottom: 20,
     textAlign: "center",
+    lineHeight: 20,
   },
   modalButton: {
-    backgroundColor: "#fbbf24",
-    paddingVertical: 14,
-    paddingHorizontal: 40,
-    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 30,
+    borderRadius: 14,
     width: "100%",
     alignItems: "center",
-    shadowColor: "#f59e0b",
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 3,
   },
   modalButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "bold",
-    color: "#1e293b",
+    color: "#ffffff",
   },
   sectionHeaderRow: {
     flexDirection: "row",
@@ -791,14 +943,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#1e293b",
+    fontSize: 16,
+    fontWeight: "700",
   },
   filtroContainer: {
     flexDirection: "row",
-    backgroundColor: "#e2e8f0",
     borderRadius: 8,
+    borderWidth: 1,
     padding: 2,
   },
   filtroBoton: {
@@ -807,7 +958,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   filtroBotonActivo: {
-    backgroundColor: "#ffffff",
     shadowColor: "#000",
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -815,28 +965,21 @@ const styles = StyleSheet.create({
   },
   filtroTexto: {
     fontSize: 11,
-    color: "#64748b",
     fontWeight: "600",
-  },
-  filtroTextoActivo: {
-    color: "#1e293b",
-    fontWeight: "bold",
   },
   emptyText: {
     textAlign: "center",
-    color: "#94a3b8",
     marginTop: 20,
+    fontSize: 12,
   },
   historyItem: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
-    marginBottom: 12,
+    marginBottom: 10,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     shadowColor: "#000",
     shadowOpacity: 0.02,
     shadowRadius: 3,
@@ -849,22 +992,20 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   itemAnimoTitulo: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     fontSize: 11,
     fontWeight: "bold",
   },
   barraVaciaMini: {
-    height: 8,
-    backgroundColor: "#f1f5f9",
+    height: 7,
     borderRadius: 4,
     width: "100%",
     overflow: "hidden",
@@ -875,19 +1016,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   porcentajeTexto: {
-    fontSize: 11,
-    color: "#64748b",
+    fontSize: 10.5,
     fontWeight: "600",
     marginBottom: 4,
   },
   itemComentario: {
-    fontSize: 13,
-    color: "#475569",
-    marginTop: 4,
+    fontSize: 12.5,
+    marginTop: 2,
   },
   itemFecha: {
     fontSize: 11,
-    color: "#94a3b8",
     fontWeight: "500",
   },
 });

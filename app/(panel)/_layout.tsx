@@ -19,6 +19,7 @@ import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { useAlert } from "@/context/AlertContext";
+import { useTheme } from "@/context/ThemeContext";
 import { PerfilService } from "@/services/perfil.service";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -30,16 +31,33 @@ interface CustomHeaderProps {
 
 function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const topInset = Math.max(insets.top, Platform.OS === "ios" ? 44 : 20);
 
   return (
-    <View style={styles.headerWrapper}>
+    <View style={[styles.headerWrapper, { shadowColor: colors.primary }]}>
       {/* CUERPO PRINCIPAL DEL ENCABEZADO */}
-      <View style={[styles.headerBody, { paddingTop: topInset + 4 }]}>
+      <View
+        style={[
+          styles.headerBody,
+          {
+            paddingTop: topInset + 4,
+            backgroundColor: colors.card,
+          },
+        ]}
+      >
         <View style={styles.headerContentRow}>
           {/* LADO IZQUIERDO (PARTE ANCHA): LOGO + TÍTULO */}
           <View style={styles.headerLeftGroup}>
-            <View style={styles.headerLogoContainer}>
+            <View
+              style={[
+                styles.headerLogoContainer,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <Image
                 source={require("@/assets/images/olympus_logo_borde_blanco.png")}
                 style={styles.headerLogo}
@@ -47,32 +65,59 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
               />
             </View>
             <View style={styles.headerTitleWrapper}>
-              <Text style={styles.headerTitle} numberOfLines={1}>
+              <Text
+                style={[styles.headerTitle, { color: colors.text }]}
+                numberOfLines={1}
+              >
                 {title}
               </Text>
-              <Text style={styles.headerSubtitle}>IMDEBRUZ</Text>
+              <Text style={[styles.headerSubtitle, { color: colors.primary }]}>
+                IMDEBRUZ
+              </Text>
             </View>
           </View>
 
           {/* LADO DERECHO (PARTE ANGOSTA): BOTÓN ENGRANAJE */}
           <TouchableOpacity
-            style={styles.headerGearBtn}
+            style={[
+              styles.headerGearBtn,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.border,
+              },
+            ]}
             onPress={onOpenSettings}
             activeOpacity={0.7}
           >
-            <Ionicons name="settings-outline" size={21} color="#0284c7" />
+            <Ionicons
+              name="settings-outline"
+              size={21}
+              color={colors.primary}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
       {/* BORDE/LÍNEA INFERIOR DE LA CUÑA DIAGONAL */}
       <View
-        style={[styles.headerSlopeBorder, { borderRightWidth: SCREEN_WIDTH }]}
+        style={[
+          styles.headerSlopeBorder,
+          {
+            borderRightWidth: SCREEN_WIDTH,
+            borderTopColor: colors.border,
+          },
+        ]}
       />
 
-      {/* CUÑA DIAGONAL (FORMA TRIANGULAR QUE SE ENCOGE HACIA LA DERECHA) */}
+      {/* CUÑA DIAGONAL */}
       <View
-        style={[styles.headerSlopeWedge, { borderRightWidth: SCREEN_WIDTH }]}
+        style={[
+          styles.headerSlopeWedge,
+          {
+            borderRightWidth: SCREEN_WIDTH,
+            borderTopColor: colors.card,
+          },
+        ]}
       />
     </View>
   );
@@ -94,6 +139,7 @@ function AnimatedTabItem({
   avatarUrl,
 }: AnimatedTabItemProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const animValue = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
 
   useEffect(() => {
@@ -139,11 +185,23 @@ function AnimatedTabItem({
         ]}
         pointerEvents="none"
       >
-        <View style={styles.leftSkirtBase}>
-          <View style={styles.leftSkirtMask} />
+        <View
+          style={[styles.leftSkirtBase, { backgroundColor: colors.primary }]}
+        >
+          <View
+            style={[styles.leftSkirtMask, { backgroundColor: colors.card }]}
+          />
         </View>
 
-        <View style={styles.centralDome}>
+        <View
+          style={[
+            styles.centralDome,
+            {
+              backgroundColor: colors.primary,
+              shadowColor: colors.primary,
+            },
+          ]}
+        >
           {avatarUrl ? (
             <Image
               source={{ uri: avatarUrl }}
@@ -155,8 +213,12 @@ function AnimatedTabItem({
           <Text style={styles.activeLabel}>{label}</Text>
         </View>
 
-        <View style={styles.rightSkirtBase}>
-          <View style={styles.rightSkirtMask} />
+        <View
+          style={[styles.rightSkirtBase, { backgroundColor: colors.primary }]}
+        >
+          <View
+            style={[styles.rightSkirtMask, { backgroundColor: colors.card }]}
+          />
         </View>
       </Animated.View>
 
@@ -165,11 +227,16 @@ function AnimatedTabItem({
         pointerEvents="none"
       >
         {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={styles.tabAvatarInactive} />
+          <Image
+            source={{ uri: avatarUrl }}
+            style={[styles.tabAvatarInactive, { borderColor: colors.border }]}
+          />
         ) : (
-          <Ionicons name={iconName} size={22} color="#64748b" />
+          <Ionicons name={iconName} size={22} color={colors.subtext} />
         )}
-        <Text style={styles.inactiveLabel}>{label}</Text>
+        <Text style={[styles.inactiveLabel, { color: colors.subtext }]}>
+          {label}
+        </Text>
       </Animated.View>
     </TouchableOpacity>
   );
@@ -192,6 +259,7 @@ function CustomTabBar({
   avatarUrl,
 }: CustomTabBarExtendedProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const bottomInset = Math.max(insets.bottom, 8);
   const esEntrenador = rolActivo === "entrenador";
 
@@ -249,6 +317,9 @@ function CustomTabBar({
         {
           paddingBottom: bottomInset,
           height: (Platform.OS === "ios" ? 60 : 54) + bottomInset,
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          shadowColor: colors.primary,
         },
       ]}
     >
@@ -305,12 +376,13 @@ function CustomTabBar({
 export default function PanelLayout() {
   const notify = useAlert();
   const router = useRouter();
+  const { colors } = useTheme();
+
   const [rolActivo, setRolActivo] = useState<string | null>(null);
   const [rolesDisponibles, setRolesDisponibles] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Estados de modales
   const [menuLateralVisible, setMenuLateralVisible] = useState(false);
   const [modalSubmenuVisible, setModalSubmenuVisible] = useState(false);
   const [modalLogoutVisible, setModalLogoutVisible] = useState(false);
@@ -352,7 +424,6 @@ export default function PanelLayout() {
           }
         }
 
-        // Carga en segundo plano de la foto desde el perfil
         PerfilService.getPerfil()
           .then(async (res) => {
             if (res?.data?.foto_perfil_url) {
@@ -419,8 +490,15 @@ export default function PanelLayout() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#0284c7" />
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: colors.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -442,6 +520,7 @@ export default function PanelLayout() {
           />
         )}
         screenOptions={{
+          sceneStyle: { backgroundColor: colors.background },
           header: ({ options, route }) => {
             const title =
               options.title !== undefined
@@ -526,21 +605,34 @@ export default function PanelLayout() {
           onPress={() => setModalSubmenuVisible(false)}
         >
           <View
-            style={styles.bottomSheetContainer}
+            style={[
+              styles.bottomSheetContainer,
+              { backgroundColor: colors.card },
+            ]}
             onStartShouldSetResponder={() => true}
           >
-            <View style={styles.sheetHandle} />
+            <View
+              style={[styles.sheetHandle, { backgroundColor: colors.border }]}
+            />
 
             {tipoSubmenu === "gestion" && (
               <>
-                <Text style={styles.sheetTitle}>Módulo de Gestión</Text>
-                <Text style={styles.sheetSubtitle}>
+                <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                  Módulo de Gestión
+                </Text>
+                <Text style={[styles.sheetSubtitle, { color: colors.subtext }]}>
                   Selecciona la sección técnica a administrar:
                 </Text>
 
                 <View style={styles.submenuList}>
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -561,18 +653,26 @@ export default function PanelLayout() {
                         color="#16a34a"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
                       Planes Nutricionales
                     </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -584,25 +684,35 @@ export default function PanelLayout() {
                     <View
                       style={[
                         styles.submenuIconCircle,
-                        { backgroundColor: "#eff6ff" },
+                        { backgroundColor: colors.primarySoft },
                       ]}
                     >
                       <Ionicons
                         name="barbell-outline"
                         size={20}
-                        color="#0284c7"
+                        color={colors.primary}
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Planes Físicos</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Planes Físicos
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -623,16 +733,26 @@ export default function PanelLayout() {
                         color="#ca8a04"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Agenda</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Agenda
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -653,16 +773,26 @@ export default function PanelLayout() {
                         color="#9333ea"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Lista de Atletas</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Lista de Atletas
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -683,11 +813,15 @@ export default function PanelLayout() {
                         color="#ef4444"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Club</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Club
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
                 </View>
@@ -696,14 +830,22 @@ export default function PanelLayout() {
 
             {tipoSubmenu === "progreso_entrenador" && (
               <>
-                <Text style={styles.sheetTitle}>Progreso y Rendimiento</Text>
-                <Text style={styles.sheetSubtitle}>
+                <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                  Progreso y Rendimiento
+                </Text>
+                <Text style={[styles.sheetSubtitle, { color: colors.subtext }]}>
                   Seguimiento de marcas institucionales y métricas:
                 </Text>
 
                 <View style={styles.submenuList}>
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -715,27 +857,35 @@ export default function PanelLayout() {
                     <View
                       style={[
                         styles.submenuIconCircle,
-                        { backgroundColor: "#eff6ff" },
+                        { backgroundColor: colors.primarySoft },
                       ]}
                     >
                       <Ionicons
                         name="medal-outline"
                         size={20}
-                        color="#0284c7"
+                        color={colors.primary}
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
                       Logros Personales
                     </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -756,18 +906,26 @@ export default function PanelLayout() {
                         color="#ca8a04"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
                       Logros de Atletas
                     </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -788,11 +946,15 @@ export default function PanelLayout() {
                         color="#16a34a"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Estadísticas</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Estadísticas
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
                 </View>
@@ -801,14 +963,22 @@ export default function PanelLayout() {
 
             {tipoSubmenu === "progreso_atleta" && (
               <>
-                <Text style={styles.sheetTitle}>Mi Progreso Deportivo</Text>
-                <Text style={styles.sheetSubtitle}>
+                <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                  Mi Progreso Deportivo
+                </Text>
+                <Text style={[styles.sheetSubtitle, { color: colors.subtext }]}>
                   Selecciona la categoría a visualizar:
                 </Text>
 
                 <View style={styles.submenuList}>
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -820,25 +990,35 @@ export default function PanelLayout() {
                     <View
                       style={[
                         styles.submenuIconCircle,
-                        { backgroundColor: "#eff6ff" },
+                        { backgroundColor: colors.primarySoft },
                       ]}
                     >
                       <Ionicons
                         name="barbell-outline"
                         size={20}
-                        color="#0284c7"
+                        color={colors.primary}
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Plan Físico</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Plan Físico
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -859,16 +1039,26 @@ export default function PanelLayout() {
                         color="#16a34a"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Plan Nutricional</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Plan Nutricional
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -889,16 +1079,26 @@ export default function PanelLayout() {
                         color="#9333ea"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Motivación</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Motivación
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.submenuItem}
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
                       router.push({
@@ -919,11 +1119,15 @@ export default function PanelLayout() {
                         color="#ca8a04"
                       />
                     </View>
-                    <Text style={styles.submenuItemText}>Logros</Text>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Logros
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
-                      color="#94a3b8"
+                      color={colors.subtext}
                     />
                   </TouchableOpacity>
                 </View>
@@ -933,7 +1137,7 @@ export default function PanelLayout() {
         </TouchableOpacity>
       </Modal>
 
-      {/* MENÚ LATERAL DERECHO (CONFIGURACIÓN) */}
+      {/* MENÚ LATERAL DERECHO */}
       <Modal
         visible={menuLateralVisible}
         transparent={true}
@@ -947,21 +1151,40 @@ export default function PanelLayout() {
             onPress={() => setMenuLateralVisible(false)}
           />
 
-          <View style={styles.drawerContainer}>
-            <View style={styles.drawerHeader}>
-              <Text style={styles.drawerTitle}>Menú</Text>
+          <View
+            style={[styles.drawerContainer, { backgroundColor: colors.card }]}
+          >
+            <View
+              style={[
+                styles.drawerHeader,
+                { borderBottomColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.drawerTitle, { color: colors.text }]}>
+                Menú
+              </Text>
               <TouchableOpacity
                 onPress={() => setMenuLateralVisible(false)}
-                style={styles.drawerCloseBtn}
+                style={[
+                  styles.drawerCloseBtn,
+                  { backgroundColor: colors.inputBg },
+                ]}
               >
-                <Ionicons name="close" size={22} color="#64748b" />
+                <Ionicons name="close" size={22} color={colors.subtext} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.drawerContent}>
               {tieneDobleRol && (
                 <TouchableOpacity
-                  style={[styles.drawerItem, styles.drawerItemSwitchRole]}
+                  style={[
+                    styles.drawerItem,
+                    styles.drawerItemSwitchRole,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                    },
+                  ]}
                   onPress={handleCambiarRol}
                   activeOpacity={0.75}
                 >
@@ -969,21 +1192,30 @@ export default function PanelLayout() {
                     style={[
                       styles.drawerIconCircle,
                       {
-                        backgroundColor: esEntrenador ? "#eff6ff" : "#f0fdf4",
+                        backgroundColor: esEntrenador
+                          ? colors.primarySoft
+                          : "#f0fdf4",
                       },
                     ]}
                   >
                     <Ionicons
                       name="swap-horizontal-outline"
                       size={20}
-                      color={esEntrenador ? "#0284c7" : "#16a34a"}
+                      color={esEntrenador ? colors.primary : "#16a34a"}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.drawerItemText}>
+                    <Text
+                      style={[styles.drawerItemText, { color: colors.text }]}
+                    >
                       {esEntrenador ? "Modo Atleta" : "Modo Entrenador"}
                     </Text>
-                    <Text style={styles.drawerItemSubtext}>
+                    <Text
+                      style={[
+                        styles.drawerItemSubtext,
+                        { color: colors.subtext },
+                      ]}
+                    >
                       {esEntrenador
                         ? "Cambiar a interfaz de atleta"
                         : "Cambiar a interfaz técnica"}
@@ -992,7 +1224,7 @@ export default function PanelLayout() {
                 </TouchableOpacity>
               )}
 
-              {/* BOTÓN AJUSTES (REDIRECCIÓN A AJUSTES) */}
+              {/* BOTÓN AJUSTES */}
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
@@ -1003,16 +1235,18 @@ export default function PanelLayout() {
                 <View
                   style={[
                     styles.drawerIconCircle,
-                    { backgroundColor: "#e0f2fe" },
+                    { backgroundColor: colors.primarySoft },
                   ]}
                 >
                   <Ionicons
                     name="construct-outline"
                     size={20}
-                    color="#0284c7"
+                    color={colors.primary}
                   />
                 </View>
-                <Text style={styles.drawerItemText}>Ajustes</Text>
+                <Text style={[styles.drawerItemText, { color: colors.text }]}>
+                  Ajustes
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1028,19 +1262,26 @@ export default function PanelLayout() {
                 <View
                   style={[
                     styles.drawerIconCircle,
-                    { backgroundColor: "#eff6ff" },
+                    { backgroundColor: colors.primarySoft },
                   ]}
                 >
                   <Ionicons
                     name="information-circle-outline"
                     size={20}
-                    color="#0284c7"
+                    color={colors.primary}
                   />
                 </View>
-                <Text style={styles.drawerItemText}>Información</Text>
+                <Text style={[styles.drawerItemText, { color: colors.text }]}>
+                  Información
+                </Text>
               </TouchableOpacity>
 
-              <View style={styles.drawerDivider} />
+              <View
+                style={[
+                  styles.drawerDivider,
+                  { backgroundColor: colors.border },
+                ]}
+              />
 
               <TouchableOpacity
                 style={[styles.drawerItem, styles.drawerItemLogout]}
@@ -1060,14 +1301,20 @@ export default function PanelLayout() {
               </TouchableOpacity>
             </ScrollView>
 
-            <View style={styles.drawerFooter}>
-              <Text style={styles.drawerFooterText}>Olympus 2026</Text>
+            <View
+              style={[styles.drawerFooter, { borderTopColor: colors.border }]}
+            >
+              <Text
+                style={[styles.drawerFooterText, { color: colors.subtext }]}
+              >
+                Olympus 2026
+              </Text>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* MODAL PERSONALIZADO: CONFIRMACIÓN DE CERRAR SESIÓN */}
+      {/* MODAL CONFIRMACIÓN CERRAR SESIÓN */}
       <Modal
         visible={modalLogoutVisible}
         transparent={true}
@@ -1085,13 +1332,15 @@ export default function PanelLayout() {
             }}
           />
 
-          <View style={styles.logoutCard}>
+          <View style={[styles.logoutCard, { backgroundColor: colors.card }]}>
             <View style={styles.logoutIconBadge}>
               <Ionicons name="log-out-outline" size={30} color="#ef4444" />
             </View>
 
-            <Text style={styles.logoutTitle}>¿Cerrar Sesión?</Text>
-            <Text style={styles.logoutMessage}>
+            <Text style={[styles.logoutTitle, { color: colors.text }]}>
+              ¿Cerrar Sesión?
+            </Text>
+            <Text style={[styles.logoutMessage, { color: colors.subtext }]}>
               Estás a punto de salir de tu cuenta. Tendrás que ingresar tus
               credenciales nuevamente para volver al sistema.
             </Text>
@@ -1101,13 +1350,16 @@ export default function PanelLayout() {
                 style={[
                   styles.logoutBtn,
                   styles.logoutCancelBtn,
+                  { backgroundColor: colors.inputBg },
                   isLoggingOut && { opacity: 0.6 },
                 ]}
                 activeOpacity={0.7}
                 disabled={isLoggingOut}
                 onPress={() => setModalLogoutVisible(false)}
               >
-                <Text style={styles.logoutCancelText}>Cancelar</Text>
+                <Text style={[styles.logoutCancelText, { color: colors.text }]}>
+                  Cancelar
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1139,14 +1391,12 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 10,
     position: "relative",
-    shadowColor: "#0284c7",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
   },
   headerBody: {
-    backgroundColor: "#ffffff",
     paddingHorizontal: 16,
   },
   headerContentRow: {
@@ -1165,9 +1415,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 10,
-    backgroundColor: "#f0f9ff",
     borderWidth: 1,
-    borderColor: "#bae6fd",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 1,
@@ -1182,21 +1430,17 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 17,
     fontWeight: "bold",
-    color: "#0f172a",
     letterSpacing: -0.2,
   },
   headerSubtitle: {
     fontSize: 9.5,
     fontWeight: "700",
-    color: "#0284c7",
     letterSpacing: 0.8,
   },
   headerGearBtn: {
     padding: 7,
     borderRadius: 8,
-    backgroundColor: "#f0f9ff",
     borderWidth: 1,
-    borderColor: "#bae6fd",
     marginLeft: 10,
     marginBottom: 6,
   },
@@ -1207,7 +1451,6 @@ const styles = StyleSheet.create({
     width: 0,
     height: 0,
     borderTopWidth: 28.5,
-    borderTopColor: "#e2e8f0",
     borderRightColor: "transparent",
     zIndex: -1,
   },
@@ -1215,21 +1458,17 @@ const styles = StyleSheet.create({
     width: 0,
     height: 0,
     borderTopWidth: 27,
-    borderTopColor: "#ffffff",
     borderRightColor: "transparent",
   },
   tabBarContainer: {
     flexDirection: "row",
-    backgroundColor: "#ffffff",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     alignItems: "center",
     justifyContent: "space-around",
     paddingHorizontal: 4,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     borderBottomWidth: 0,
-    shadowColor: "#0284c7",
     shadowOffset: { width: 0, height: -6 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
@@ -1258,24 +1497,20 @@ const styles = StyleSheet.create({
   leftSkirtBase: {
     width: 26,
     height: 26,
-    backgroundColor: "#0284c7",
   },
   leftSkirtMask: {
     width: 26,
     height: 26,
-    backgroundColor: "#ffffff",
     borderBottomRightRadius: 24,
   },
   centralDome: {
     width: 58,
     height: Platform.OS === "ios" ? 78 : 68,
-    backgroundColor: "#0284c7",
     borderTopLeftRadius: 29,
     borderTopRightRadius: 29,
     alignItems: "center",
     justifyContent: "flex-start",
     paddingTop: 8,
-    shadowColor: "#0284c7",
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
@@ -1284,12 +1519,10 @@ const styles = StyleSheet.create({
   rightSkirtBase: {
     width: 26,
     height: 26,
-    backgroundColor: "#0284c7",
   },
   rightSkirtMask: {
     width: 26,
     height: 26,
-    backgroundColor: "#ffffff",
     borderBottomLeftRadius: 24,
   },
   inactiveWrapper: {
@@ -1299,7 +1532,6 @@ const styles = StyleSheet.create({
   inactiveLabel: {
     fontSize: 10,
     fontWeight: "600",
-    color: "#64748b",
     marginTop: 3,
   },
   activeLabel: {
@@ -1320,7 +1552,6 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: "#cbd5e1",
   },
   modalBackdrop: {
     flex: 1,
@@ -1328,7 +1559,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   bottomSheetContainer: {
-    backgroundColor: "#ffffff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
@@ -1341,7 +1571,6 @@ const styles = StyleSheet.create({
   sheetHandle: {
     width: 40,
     height: 4,
-    backgroundColor: "#cbd5e1",
     borderRadius: 2,
     alignSelf: "center",
     marginBottom: 16,
@@ -1349,11 +1578,9 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 17,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   sheetSubtitle: {
     fontSize: 12,
-    color: "#64748b",
     marginBottom: 16,
     marginTop: 2,
   },
@@ -1365,10 +1592,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 14,
-    backgroundColor: "#f8fafc",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
   submenuIconCircle: {
     width: 36,
@@ -1382,7 +1607,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: "600",
-    color: "#1e293b",
   },
   drawerOverlay: {
     flex: 1,
@@ -1395,7 +1619,6 @@ const styles = StyleSheet.create({
   drawerContainer: {
     width: SCREEN_WIDTH * 0.75,
     maxWidth: 300,
-    backgroundColor: "#ffffff",
     height: "100%",
     paddingTop: Platform.OS === "ios" ? 50 : 30,
     paddingHorizontal: 18,
@@ -1410,17 +1633,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
   },
   drawerTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   drawerCloseBtn: {
     padding: 6,
     borderRadius: 8,
-    backgroundColor: "#f1f5f9",
   },
   drawerContent: {
     flex: 1,
@@ -1435,9 +1655,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   drawerItemSwitchRole: {
-    backgroundColor: "#f8fafc",
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     marginBottom: 10,
   },
   drawerItemLogout: {
@@ -1454,28 +1672,23 @@ const styles = StyleSheet.create({
   drawerItemText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#334155",
   },
   drawerItemSubtext: {
     fontSize: 11,
-    color: "#94a3b8",
     marginTop: 1,
   },
   drawerDivider: {
     height: 1,
-    backgroundColor: "#f1f5f9",
     marginVertical: 10,
   },
   drawerFooter: {
     paddingVertical: 18,
     borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
     alignItems: "center",
   },
   drawerFooterText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#94a3b8",
     letterSpacing: 1,
   },
   logoutModalOverlay: {
@@ -1491,7 +1704,6 @@ const styles = StyleSheet.create({
   logoutCard: {
     width: "100%",
     maxWidth: 330,
-    backgroundColor: "#ffffff",
     borderRadius: 22,
     padding: 24,
     alignItems: "center",
@@ -1515,13 +1727,11 @@ const styles = StyleSheet.create({
   logoutTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#0f172a",
     marginBottom: 8,
     textAlign: "center",
   },
   logoutMessage: {
     fontSize: 13,
-    color: "#64748b",
     textAlign: "center",
     lineHeight: 18,
     marginBottom: 20,
@@ -1538,13 +1748,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  logoutCancelBtn: {
-    backgroundColor: "#f1f5f9",
-  },
+  logoutCancelBtn: {},
   logoutCancelText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#475569",
   },
   logoutConfirmBtn: {
     backgroundColor: "#ef4444",

@@ -1,14 +1,32 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Switch, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Switch,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BiometriaHelper } from "@/utils/biometria";
 import { useAlert } from "@/context/AlertContext";
+import { useTheme, PALETAS_DISPONIBLES } from "@/context/ThemeContext";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 export default function AjustesScreen() {
   const notify = useAlert();
+  const {
+    colors,
+    isDark,
+    toggleMode,
+    currentAccent,
+    setAccentColor,
+    resetToDefault,
+  } = useTheme();
+
   const [biometriaActiva, setBiometriaActiva] = useState(false);
   const [hardwareDisponible, setHardwareDisponible] = useState(false);
   const [loadingBiometria, setLoadingBiometria] = useState(true);
@@ -48,7 +66,7 @@ export default function AjustesScreen() {
         setBiometriaActiva(true);
         notify.success(
           "¡Acceso Biométrico Activo!",
-          "Ahora puedes ingresar rápidamente con tu huella o rostro en tus próximos inicios de sesión.",
+          "Ahora puedes ingresar rápidamente con tu huella o rostro.",
         );
       }
     } else {
@@ -61,29 +79,247 @@ export default function AjustesScreen() {
     }
   };
 
+  const handleRestablecerTema = async () => {
+    await resetToDefault();
+    notify.info(
+      "Tema Restablecido",
+      "Se ha recuperado el tema institucional por defecto (Azul Olympus).",
+    );
+  };
+
+  const paletasSolidas = PALETAS_DISPONIBLES.filter((p) => !p.esDual);
+  const paletasDuales = PALETAS_DISPONIBLES.filter((p) => p.esDual);
+
   return (
-    <View style={styles.container}>
-      <BackgroundWatermark opacity={0.06} />
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
       <ScrollView
         style={styles.scrollArea}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* SECCIÓN: SEGURIDAD */}
-        <Text style={styles.sectionTitle}>Seguridad y Acceso</Text>
-        <View style={styles.card}>
+        {/* MODO CLARO / OSCURO */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Entorno Visual
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.optionRow}>
             <View style={styles.optionInfo}>
-              <View style={styles.iconCircle}>
-                <Ionicons name="finger-print" size={22} color="#0284c7" />
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name={isDark ? "moon" : "sunny"}
+                  size={20}
+                  color={colors.primary}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.optionTitle}>Acceso Biométrico</Text>
-                <Text style={styles.optionSub}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>
+                  Modo Oscuro
+                </Text>
+                <Text style={[styles.optionSub, { color: colors.subtext }]}>
+                  {isDark
+                    ? "Interfaz oscura activa"
+                    : "Interfaz clara clásica activa"}
+                </Text>
+              </View>
+            </View>
+
+            <Switch
+              value={isDark}
+              onValueChange={toggleMode}
+              trackColor={{ false: "#cbd5e1", true: colors.primary }}
+              thumbColor={isDark ? "#ffffff" : "#f1f5f9"}
+            />
+          </View>
+        </View>
+
+        {/* COLORES SÓLIDOS */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Colores Principales (Sólidos)
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.palettesGrid}>
+            {paletasSolidas.map((item) => {
+              const seleccionado = currentAccent.id === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.colorButtonWrapper}
+                  onPress={() => setAccentColor(item.id)}
+                  activeOpacity={0.7}
+                >
+                  <View
+                    style={[
+                      styles.colorCircle,
+                      { backgroundColor: item.primary },
+                      seleccionado && [
+                        styles.colorCircleSelected,
+                        { borderColor: colors.text },
+                      ],
+                    ]}
+                  >
+                    {seleccionado && (
+                      <Ionicons name="checkmark" size={16} color="#ffffff" />
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.colorLabel,
+                      { color: seleccionado ? colors.primary : colors.subtext },
+                      seleccionado && { fontWeight: "700" },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.nombre.split(" ")[0]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* COMBINACIONES DUALES */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Combinaciones (Duales / Degradados)
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.dualGrid}>
+            {paletasDuales.map((item) => {
+              const seleccionado = currentAccent.id === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.dualCard,
+                    {
+                      borderColor: seleccionado
+                        ? colors.primary
+                        : colors.border,
+                      backgroundColor: seleccionado
+                        ? colors.primarySoft
+                        : colors.inputBg,
+                    },
+                  ]}
+                  onPress={() => setAccentColor(item.id)}
+                  activeOpacity={0.75}
+                >
+                  <LinearGradient
+                    colors={item.colores}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.dualSwatch}
+                  >
+                    {seleccionado && (
+                      <Ionicons name="checkmark" size={14} color="#ffffff" />
+                    )}
+                  </LinearGradient>
+                  <Text
+                    style={[
+                      styles.dualCardLabel,
+                      { color: colors.text },
+                      seleccionado && {
+                        color: colors.primary,
+                        fontWeight: "bold",
+                      },
+                    ]}
+                  >
+                    {item.nombre}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* BOTÓN RESTABLECER TEMA POR DEFECTO */}
+        {!colors.esDefault && (
+          <TouchableOpacity
+            style={[
+              styles.resetThemeBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={handleRestablecerTema}
+            activeOpacity={0.75}
+          >
+            <View
+              style={[
+                styles.resetIconBox,
+                { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={18}
+                color={colors.primary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.resetThemeTitle, { color: colors.text }]}>
+                Restablecer Tema por Defecto
+              </Text>
+              <Text style={[styles.resetThemeSub, { color: colors.subtext }]}>
+                Vuelve al color Azul Olympus y modo claro original
+              </Text>
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* SEGURIDAD Y ACCESO */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Seguridad y Acceso
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.optionRow}>
+            <View style={styles.optionInfo}>
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name="finger-print"
+                  size={20}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>
+                  Acceso Biométrico
+                </Text>
+                <Text style={[styles.optionSub, { color: colors.subtext }]}>
                   {hardwareDisponible
                     ? "Iniciar sesión rápidamente con huella o rostro"
-                    : "Sensor biométrico no disponible en este dispositivo"}
+                    : "Sensor biométrico no disponible"}
                 </Text>
               </View>
             </View>
@@ -92,34 +328,53 @@ export default function AjustesScreen() {
               value={biometriaActiva}
               onValueChange={toggleBiometria}
               disabled={!hardwareDisponible || loadingBiometria}
-              trackColor={{ false: "#cbd5e1", true: "#bae6fd" }}
-              thumbColor={biometriaActiva ? "#0284c7" : "#f1f5f9"}
+              trackColor={{ false: "#cbd5e1", true: colors.primary }}
+              thumbColor={biometriaActiva ? "#ffffff" : "#f1f5f9"}
             />
           </View>
         </View>
 
-        {/* SECCIÓN: INFORMACIÓN DE LA APP */}
-        <Text style={styles.sectionTitle}>Información del Sistema</Text>
-        <View style={styles.card}>
+        {/* INFORMACIÓN DEL SISTEMA */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Información
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Versión</Text>
-            <Text style={styles.infoValue}>1.0.0 (Olympus 2026)</Text>
+            <Text style={[styles.infoLabel, { color: colors.subtext }]}>
+              Versión
+            </Text>
+            <Text style={[styles.infoValue, { color: colors.text }]}>
+              1.0.0 (Olympus 2026)
+            </Text>
           </View>
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Plataforma</Text>
-            <Text style={styles.infoValue}>IMDEBRUZ Móvil</Text>
+            <Text style={[styles.infoLabel, { color: colors.subtext }]}>
+              Tema Activo
+            </Text>
+            <Text
+              style={[
+                styles.infoValue,
+                { color: colors.primary, fontWeight: "700" },
+              ]}
+            >
+              {currentAccent.nombre} ({isDark ? "Oscuro" : "Claro"})
+            </Text>
           </View>
         </View>
       </ScrollView>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     position: "relative",
   },
   scrollArea: {
@@ -131,20 +386,18 @@ const styles = StyleSheet.create({
     paddingBottom: 95,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "bold",
-    color: "#334155",
     marginBottom: 8,
     marginTop: 10,
     textTransform: "uppercase",
+    letterSpacing: 0.6,
   },
   card: {
-    backgroundColor: "#ffffff",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-    padding: 16,
-    marginBottom: 14,
+    padding: 14,
+    marginBottom: 12,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -164,21 +417,99 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#e0f2fe",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: "center",
     alignItems: "center",
   },
   optionTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#0f172a",
   },
   optionSub: {
     fontSize: 11,
-    color: "#64748b",
+    marginTop: 2,
+  },
+  palettesGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-around",
+    gap: 10,
+  },
+  colorButtonWrapper: {
+    alignItems: "center",
+    width: "18%",
+    minWidth: 55,
+  },
+  colorCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  colorCircleSelected: {
+    borderWidth: 2.5,
+  },
+  colorLabel: {
+    fontSize: 9.5,
+    textAlign: "center",
+  },
+  dualGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  dualCard: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  dualSwatch: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    marginBottom: 6,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  dualCardLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  resetThemeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  resetIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  resetThemeTitle: {
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  resetThemeSub: {
+    fontSize: 11,
     marginTop: 2,
   },
   infoRow: {
@@ -188,18 +519,15 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   infoLabel: {
-    fontSize: 13,
-    color: "#64748b",
+    fontSize: 12.5,
     fontWeight: "600",
   },
   infoValue: {
-    fontSize: 13,
-    color: "#0f172a",
-    fontWeight: "700",
+    fontSize: 12.5,
+    fontWeight: "600",
   },
   divider: {
     height: 1,
-    backgroundColor: "#f1f5f9",
-    marginVertical: 10,
+    marginVertical: 8,
   },
 });

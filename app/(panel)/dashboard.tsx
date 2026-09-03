@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AtletaDashboard from "@/components/atleta/AtletaDashboard";
 import EntrenadorDashboard from "@/components/entrenador/EntrenadorDashboard";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
+import { useTheme } from "@/context/ThemeContext";
 
 export default function DashboardScreen() {
+  const { colors, isDark } = useTheme();
   const [rolActivo, setRolActivo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -16,37 +19,36 @@ export default function DashboardScreen() {
 
   if (!rolActivo) {
     return (
-      <View style={styles.containerCenter}>
-        <BackgroundWatermark opacity={0.06} />
-        <ActivityIndicator size="large" color="#0284c7" />
-      </View>
+      <LinearGradient
+        colors={colors.screenGradient}
+        style={styles.containerCenter}
+      >
+        <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
+        <ActivityIndicator size="large" color={colors.primary} />
+      </LinearGradient>
     );
   }
 
   return (
-    <View style={styles.container}>
-      {/* Marca de agua global para el dashboard */}
-      <BackgroundWatermark opacity={0.06} />
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
-      {/* Renderizado condicional del panel */}
       {rolActivo === "entrenador" ? (
         <EntrenadorDashboard />
       ) : (
         <AtletaDashboard />
       )}
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     position: "relative",
   },
   containerCenter: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     justifyContent: "center",
     alignItems: "center",
   },

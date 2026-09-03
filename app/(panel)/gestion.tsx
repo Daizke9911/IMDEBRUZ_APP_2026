@@ -8,12 +8,15 @@ import {
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
+import { useTheme } from "@/context/ThemeContext";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
 export default function GestionScreen() {
   const params = useLocalSearchParams<{ seccion?: string }>();
+  const { colors, isDark } = useTheme();
   const [seccionActiva, setSeccionActiva] =
     useState<SeccionGestion>("nutricion");
 
@@ -36,12 +39,19 @@ export default function GestionScreen() {
   ];
 
   return (
-    <View style={styles.container}>
-      {/* MARCA DE AGUA EN EL FONDO */}
-      <BackgroundWatermark opacity={0.06} />
+    <LinearGradient colors={colors.screenGradient} style={styles.container}>
+      <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
       {/* Barra horizontal de pestañas internas */}
-      <View style={styles.tabHeader}>
+      <View
+        style={[
+          styles.tabHeader,
+          {
+            backgroundColor: colors.card,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -52,17 +62,31 @@ export default function GestionScreen() {
             return (
               <TouchableOpacity
                 key={tab.key}
-                style={[styles.tabButton, activo && styles.tabButtonActive]}
+                style={[
+                  styles.tabButton,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                  activo && {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.primary,
+                  },
+                ]}
                 onPress={() => setSeccionActiva(tab.key)}
                 activeOpacity={0.7}
               >
                 <Ionicons
                   name={tab.icon}
                   size={16}
-                  color={activo ? "#0284c7" : "#64748b"}
+                  color={activo ? colors.primary : colors.subtext}
                 />
                 <Text
-                  style={[styles.tabLabel, activo && styles.tabLabelActive]}
+                  style={[
+                    styles.tabLabel,
+                    { color: activo ? colors.primary : colors.subtext },
+                    activo && styles.tabLabelActive,
+                  ]}
                 >
                   {tab.label}
                 </Text>
@@ -78,9 +102,16 @@ export default function GestionScreen() {
         showsVerticalScrollIndicator={false}
       >
         {seccionActiva === "nutricion" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Planes Nutricionales</Text>
-            <Text style={styles.cardDesc}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Planes Nutricionales
+            </Text>
+            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
               Asignación de dietas, macronutrientes y suplementación para
               atletas.
             </Text>
@@ -88,9 +119,16 @@ export default function GestionScreen() {
         )}
 
         {seccionActiva === "fisicos" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Planes Físicos y Rutinas</Text>
-            <Text style={styles.cardDesc}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Planes Físicos y Rutinas
+            </Text>
+            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
               Carga de microciclos, ejercicios de fuerza, resistencia y
               velocidad.
             </Text>
@@ -98,48 +136,64 @@ export default function GestionScreen() {
         )}
 
         {seccionActiva === "agenda" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Agenda y Calendario de Campo</Text>
-            <Text style={styles.cardDesc}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Agenda y Calendario de Campo
+            </Text>
+            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
               Planificación de entrenamientos, chequeos médicos y competencias.
             </Text>
           </View>
         )}
 
         {seccionActiva === "atletas" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Lista de Atletas Registrados</Text>
-            <Text style={styles.cardDesc}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Lista de Atletas Registrados
+            </Text>
+            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
               Directorio técnico, fichas médicas y datos de contacto.
             </Text>
           </View>
         )}
 
         {seccionActiva === "club" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
               Información del Club / Instituto
             </Text>
-            <Text style={styles.cardDesc}>
+            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
               Configuración de disciplinas, categorías y sedes habilitadas.
             </Text>
           </View>
         )}
       </ScrollView>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
     position: "relative",
   },
   tabHeader: {
-    backgroundColor: "#ffffff",
     borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0",
     paddingVertical: 10,
     zIndex: 1,
   },
@@ -153,21 +207,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: "#f1f5f9",
-    gap: 6,
-  },
-  tabButtonActive: {
-    backgroundColor: "#e0f2fe",
     borderWidth: 1,
-    borderColor: "#bae6fd",
+    gap: 6,
   },
   tabLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#64748b",
   },
   tabLabelActive: {
-    color: "#0284c7",
     fontWeight: "700",
   },
   content: {
@@ -175,11 +222,9 @@ const styles = StyleSheet.create({
     paddingBottom: 95,
   },
   card: {
-    backgroundColor: "#ffffff",
     padding: 18,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -189,12 +234,10 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#0f172a",
     marginBottom: 6,
   },
   cardDesc: {
     fontSize: 13,
-    color: "#64748b",
     lineHeight: 18,
   },
 });
