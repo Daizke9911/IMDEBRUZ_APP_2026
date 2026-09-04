@@ -6,6 +6,7 @@ import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
 import AgendaAnualView from "@/components/entrenador/agenda/AgendaAnualVista";
 import AtletasView from "@/components/entrenador/atletas/AtletasVista";
+import ClubVista from "@/components/entrenador/club/ClubVista";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
@@ -67,23 +68,11 @@ export default function GestionScreen() {
         {/* VISTA DE AGENDA ANUAL */}
         {seccionActiva === "agenda" && <AgendaAnualView />}
 
+        {/* VISTA DE LISTA DE ATLETAS */}
         {seccionActiva === "atletas" && <AtletasView />}
 
-        {seccionActiva === "club" && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Información del Club / Instituto
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-              Configuración de disciplinas, categorías y sedes habilitadas.
-            </Text>
-          </View>
-        )}
+        {/* VISTA DE CLUB DE ENTRENADOR */}
+        {seccionActiva === "club" && <ClubVista />}
       </ScrollView>
     </LinearGradient>
   );

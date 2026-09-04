@@ -334,13 +334,13 @@ function CustomTabBar({
 
         const onPress = () => {
           if (route.name === "gestion") {
-            navigation.navigate(route.name);
+            // Se abre únicamente el submenú sin navegar ni recargar la pantalla de fondo
             onOpenSubmenu("gestion");
             return;
           }
 
           if (route.name === "progreso") {
-            navigation.navigate(route.name);
+            // Se abre únicamente el submenú sin navegar ni recargar la pantalla de fondo
             onOpenSubmenu(
               esEntrenador ? "progreso_entrenador" : "progreso_atleta",
             );
