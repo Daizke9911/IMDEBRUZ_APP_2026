@@ -18,6 +18,7 @@ import {
   DetalleActividadData,
 } from "@/services/agenda.service";
 import TomarAsistenciaModal from "@/components/entrenador/agenda/TomarAsistenciaModal";
+import EstadisticasAgendaVista from "@/components/entrenador/agenda/EstadisticasAgendaVista";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -39,6 +40,11 @@ const MESES = [
 export default function AgendaAnualView() {
   const { colors, isDark } = useTheme();
 
+  // Control de vista: 'agenda' o 'estadisticas'
+  const [modoVista, setModoVista] = useState<"agenda" | "estadisticas">(
+    "agenda",
+  );
+
   const [loading, setLoading] = useState(true);
   const [agendaVigente, setAgendaVigente] = useState<AgendaAnual | null>(null);
   const [actividades, setActividades] = useState<Actividad[]>([]);
@@ -46,19 +52,17 @@ export default function AgendaAnualView() {
     new Date().getMonth(),
   );
 
-  // Referencias para auto-centrado del carrusel de meses
   const mesesScrollRef = useRef<ScrollView>(null);
   const tabLayouts = useRef<{ [key: number]: { x: number; width: number } }>(
     {},
   );
 
-  // Modal de detalles
+  // Modales
   const [modalVisible, setModalVisible] = useState(false);
   const [loadingDetalle, setLoadingDetalle] = useState(false);
   const [detalleActividad, setDetalleActividad] =
     useState<DetalleActividadData | null>(null);
 
-  // Modal de asistencia
   const [asistenciaModalVisible, setAsistenciaModalVisible] = useState(false);
   const [actividadParaAsistenciaId, setActividadParaAsistenciaId] = useState<
     number | null
@@ -68,15 +72,14 @@ export default function AgendaAnualView() {
     cargarAgenda();
   }, []);
 
-  // Centra automáticamente el mes actual una vez que termina de cargar
   useEffect(() => {
-    if (!loading) {
+    if (!loading && modoVista === "agenda") {
       const timer = setTimeout(() => {
         centrarMes(mesSeleccionado, true);
       }, 150);
       return () => clearTimeout(timer);
     }
-  }, [loading]);
+  }, [loading, modoVista]);
 
   const cargarAgenda = async () => {
     try {
@@ -98,7 +101,6 @@ export default function AgendaAnualView() {
   const centrarMes = (mesId: number, animated = true) => {
     const layout = tabLayouts.current[mesId];
     if (layout && mesesScrollRef.current) {
-      // Calcula la posición para dejar la pestaña centrada en la pantalla
       const targetX = Math.max(
         0,
         layout.x - SCREEN_WIDTH / 2 + layout.width / 2 + 16,
@@ -210,7 +212,7 @@ export default function AgendaAnualView() {
 
   return (
     <View style={styles.container}>
-      {/* TARJETA RESUMEN EJECUTIVA */}
+      {/* TARJETA CABECERA CON BOTÓN DE ESTADÍSTICAS */}
       <View
         style={[
           styles.heroCard,
@@ -238,359 +240,423 @@ export default function AgendaAnualView() {
               PLAN VIGENTE • {agendaVigente.anio}
             </Text>
           </View>
-          <Text style={[styles.heroTotalText, { color: colors.subtext }]}>
-            {actividades.length} eventos en el ciclo
-          </Text>
+
+          {/* BOTÓN CONMUTADOR A ESTADÍSTICAS */}
+          <TouchableOpacity
+            style={[
+              styles.statsActionBtn,
+              {
+                backgroundColor:
+                  modoVista === "estadisticas"
+                    ? colors.primary
+                    : colors.primarySoft,
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={() =>
+              setModoVista(modoVista === "agenda" ? "estadisticas" : "agenda")
+            }
+            activeOpacity={0.75}
+          >
+            <Ionicons
+              name={
+                modoVista === "estadisticas"
+                  ? "calendar-outline"
+                  : "bar-chart-outline"
+              }
+              size={14}
+              color={modoVista === "estadisticas" ? "#ffffff" : colors.primary}
+            />
+            <Text
+              style={[
+                styles.statsActionBtnText,
+                {
+                  color:
+                    modoVista === "estadisticas" ? "#ffffff" : colors.primary,
+                },
+              ]}
+            >
+              {modoVista === "estadisticas" ? "Ver Agenda" : "Estadísticas"}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={[styles.heroTitle, { color: colors.text }]}>
-          Agenda Deportiva Anual
+          {modoVista === "agenda"
+            ? "Agenda Deportiva Anual"
+            : "Rendimiento y Asistencia"}
         </Text>
         <Text style={[styles.heroSubtitle, { color: colors.subtext }]}>
-          Calendario oficial de entrenamientos, chequeos técnicos y campeonatos.
+          {modoVista === "agenda"
+            ? "Calendario oficial de entrenamientos, chequeos técnicos y campeonatos."
+            : "Métricas consolidadas de participación comunitaria y constancia atlética."}
         </Text>
 
-        {/* MÉTRICAS RÁPIDAS */}
-        <View style={[styles.heroStatsRow, { borderTopColor: colors.border }]}>
-          <View style={styles.heroStatItem}>
-            <Text style={[styles.heroStatNumber, { color: colors.primary }]}>
-              {actividadesFiltradas.length}
-            </Text>
-            <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
-              En {MESES[mesSeleccionado].nombre}
-            </Text>
-          </View>
-
+        {modoVista === "agenda" && (
           <View
-            style={[styles.heroStatDivider, { backgroundColor: colors.border }]}
-          />
+            style={[styles.heroStatsRow, { borderTopColor: colors.border }]}
+          >
+            <View style={styles.heroStatItem}>
+              <Text style={[styles.heroStatNumber, { color: colors.primary }]}>
+                {actividadesFiltradas.length}
+              </Text>
+              <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
+                En {MESES[mesSeleccionado].nombre}
+              </Text>
+            </View>
 
-          <View style={styles.heroStatItem}>
-            <Text style={[styles.heroStatNumber, { color: colors.text }]}>
-              {actividadesFiltradas.filter((a) => a.requiere_asistencia).length}
-            </Text>
-            <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
-              Con Asistencia
-            </Text>
+            <View
+              style={[
+                styles.heroStatDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+
+            <View style={styles.heroStatItem}>
+              <Text style={[styles.heroStatNumber, { color: colors.text }]}>
+                {
+                  actividadesFiltradas.filter((a) => a.requiere_asistencia)
+                    .length
+                }
+              </Text>
+              <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
+                Con Asistencia
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.heroStatDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+
+            <View style={styles.heroStatItem}>
+              <Text style={[styles.heroStatNumber, { color: colors.text }]}>
+                {actividadesFiltradas.reduce(
+                  (acc, a) => acc + (a.sub_actividades?.length || 0),
+                  0,
+                )}
+              </Text>
+              <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
+                Subfases / Etapas
+              </Text>
+            </View>
           </View>
-
-          <View
-            style={[styles.heroStatDivider, { backgroundColor: colors.border }]}
-          />
-
-          <View style={styles.heroStatItem}>
-            <Text style={[styles.heroStatNumber, { color: colors.text }]}>
-              {actividadesFiltradas.reduce(
-                (acc, a) => acc + (a.sub_actividades?.length || 0),
-                0,
-              )}
-            </Text>
-            <Text style={[styles.heroStatLabel, { color: colors.subtext }]}>
-              Subfases / Etapas
-            </Text>
-          </View>
-        </View>
+        )}
       </View>
 
-      {/* CARRUSEL DE MESES CON AUTO-DESPLAZAMIENTO */}
-      <ScrollView
-        ref={mesesScrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.mesesScroll}
-      >
-        {MESES.map((mes) => {
-          const activo = mesSeleccionado === mes.id;
-          const esMesActualCalendario = mes.id === new Date().getMonth();
-          const totalMes = contarActividadesMes(mes.id);
+      {/* RENDER CONDICIONAL SEGÚN EL MODO SELECCIONADO */}
+      {modoVista === "estadisticas" ? (
+        <EstadisticasAgendaVista />
+      ) : (
+        <>
+          {/* CARRUSEL DE MESES */}
+          <ScrollView
+            ref={mesesScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.mesesScroll}
+          >
+            {MESES.map((mes) => {
+              const activo = mesSeleccionado === mes.id;
+              const esMesActualCalendario = mes.id === new Date().getMonth();
+              const totalMes = contarActividadesMes(mes.id);
 
-          return (
-            <TouchableOpacity
-              key={mes.id}
-              onLayout={(event) => {
-                const { x, width } = event.nativeEvent.layout;
-                tabLayouts.current[mes.id] = { x, width };
+              return (
+                <TouchableOpacity
+                  key={mes.id}
+                  onLayout={(event) => {
+                    const { x, width } = event.nativeEvent.layout;
+                    tabLayouts.current[mes.id] = { x, width };
 
-                // Si es el mes seleccionado al montar la vista, centrar de inmediato
-                if (mes.id === mesSeleccionado) {
-                  const targetX = Math.max(
-                    0,
-                    x - SCREEN_WIDTH / 2 + width / 2 + 16,
-                  );
-                  mesesScrollRef.current?.scrollTo({
-                    x: targetX,
-                    animated: false,
-                  });
-                }
-              }}
-              style={[
-                styles.mesTab,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: activo ? colors.primary : colors.border,
-                },
-                activo && {
-                  backgroundColor: colors.primary,
-                  shadowColor: colors.primary,
-                },
-              ]}
-              onPress={() => seleccionarMes(mes.id)}
-              activeOpacity={0.75}
-            >
-              <Text
-                style={[
-                  styles.mesTabNombre,
-                  { color: activo ? "#ffffff" : colors.text },
-                  activo && { fontWeight: "bold" },
-                ]}
-              >
-                {mes.nombre}
-              </Text>
-
-              {/* Punto indicador si es el mes del calendario real */}
-              {esMesActualCalendario && (
-                <View
+                    if (mes.id === mesSeleccionado) {
+                      const targetX = Math.max(
+                        0,
+                        x - SCREEN_WIDTH / 2 + width / 2 + 16,
+                      );
+                      mesesScrollRef.current?.scrollTo({
+                        x: targetX,
+                        animated: false,
+                      });
+                    }
+                  }}
                   style={[
-                    styles.mesActualDot,
+                    styles.mesTab,
                     {
-                      backgroundColor: activo ? "#ffffff" : colors.primary,
+                      backgroundColor: colors.card,
+                      borderColor: activo ? colors.primary : colors.border,
+                    },
+                    activo && {
+                      backgroundColor: colors.primary,
+                      shadowColor: colors.primary,
                     },
                   ]}
-                />
-              )}
-
-              {totalMes > 0 && (
-                <View
-                  style={[
-                    styles.mesBadgeCount,
-                    {
-                      backgroundColor: activo
-                        ? "rgba(255,255,255,0.25)"
-                        : colors.primarySoft,
-                    },
-                  ]}
+                  onPress={() => seleccionarMes(mes.id)}
+                  activeOpacity={0.75}
                 >
                   <Text
                     style={[
-                      styles.mesBadgeCountText,
-                      { color: activo ? "#ffffff" : colors.primary },
+                      styles.mesTabNombre,
+                      { color: activo ? "#ffffff" : colors.text },
+                      activo && { fontWeight: "bold" },
                     ]}
                   >
-                    {totalMes}
+                    {mes.nombre}
                   </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
 
-      {/* ENCABEZADO DE SECCIÓN */}
-      <View style={styles.sectionRow}>
-        <Text style={[styles.sectionHeading, { color: colors.text }]}>
-          {MESES[mesSeleccionado].completo}
-        </Text>
-        <Text style={[styles.sectionCountBadge, { color: colors.subtext }]}>
-          {actividadesFiltradas.length}{" "}
-          {actividadesFiltradas.length === 1 ? "actividad" : "actividades"}
-        </Text>
-      </View>
-
-      {/* LISTADO DE ACTIVIDADES EN FORMATO TICKET DEPORTIVO */}
-      {actividadesFiltradas.length === 0 ? (
-        <View
-          style={[
-            styles.emptyMonthCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View
-            style={[
-              styles.emptyMonthIconCircle,
-              { backgroundColor: colors.inputBg },
-            ]}
-          >
-            <Ionicons
-              name="calendar-clear-outline"
-              size={28}
-              color={colors.subtext}
-            />
-          </View>
-          <Text style={[styles.emptyMonthTitle, { color: colors.text }]}>
-            Sin eventos en este mes
-          </Text>
-          <Text style={[styles.emptyMonthSub, { color: colors.subtext }]}>
-            No se programaron actividades durante{" "}
-            {MESES[mesSeleccionado].completo}.
-          </Text>
-        </View>
-      ) : (
-        actividadesFiltradas.map((act) => {
-          const colorNomenclatura =
-            act.nomenclatura?.color_hex || colors.primary;
-          const fechaData = parsearBloqueFecha(act.fecha_inicio, act.fecha_fin);
-
-          return (
-            <TouchableOpacity
-              key={act.id}
-              style={[
-                styles.eventCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-              onPress={() => handleVerDetalle(act.id)}
-              activeOpacity={0.8}
-            >
-              {/* BLOQUE DE FECHA TIPO TICKET DEPORTIVO */}
-              <View
-                style={[
-                  styles.dateTicketBox,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.ticketMonth, { color: colors.primary }]}>
-                  {fechaData.mesNom}
-                </Text>
-                <Text style={[styles.ticketDay, { color: colors.text }]}>
-                  {fechaData.dia}
-                </Text>
-                {fechaData.esRango && (
-                  <Text style={[styles.ticketRange, { color: colors.subtext }]}>
-                    al {fechaData.diaFin}
-                  </Text>
-                )}
-              </View>
-
-              {/* CONTENIDO PRINCIPAL DEL EVENTO */}
-              <View style={styles.eventInfo}>
-                <View style={styles.eventTopRow}>
-                  <View
-                    style={[
-                      styles.categoryTag,
-                      {
-                        backgroundColor: `${colorNomenclatura}18`,
-                        borderColor: `${colorNomenclatura}35`,
-                      },
-                    ]}
-                  >
+                  {esMesActualCalendario && (
                     <View
                       style={[
-                        styles.categoryDot,
-                        { backgroundColor: colorNomenclatura },
+                        styles.mesActualDot,
+                        {
+                          backgroundColor: activo ? "#ffffff" : colors.primary,
+                        },
                       ]}
                     />
-                    <Text
-                      style={[
-                        styles.categoryTagText,
-                        { color: colorNomenclatura },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {act.nomenclatura?.nombre || "Evento General"}
-                    </Text>
-                  </View>
+                  )}
 
-                  {act.requiere_asistencia && (
+                  {totalMes > 0 && (
                     <View
                       style={[
-                        styles.asistenciaBadge,
+                        styles.mesBadgeCount,
                         {
-                          backgroundColor: isDark ? "#064e3b" : "#f0fdf4",
-                          borderColor: isDark ? "#059669" : "#bbf7d0",
+                          backgroundColor: activo
+                            ? "rgba(255,255,255,0.25)"
+                            : colors.primarySoft,
                         },
                       ]}
                     >
-                      <Ionicons
-                        name="shield-checkmark"
-                        size={11}
-                        color={isDark ? "#4ade80" : "#16a34a"}
-                      />
                       <Text
                         style={[
-                          styles.asistenciaBadgeText,
-                          { color: isDark ? "#4ade80" : "#16a34a" },
+                          styles.mesBadgeCountText,
+                          { color: activo ? "#ffffff" : colors.primary },
                         ]}
                       >
-                        Lista
+                        {totalMes}
                       </Text>
                     </View>
                   )}
-                </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
-                <Text
-                  style={[styles.eventTitle, { color: colors.text }]}
-                  numberOfLines={2}
-                >
-                  {act.titulo}
-                </Text>
+          {/* ENCABEZADO DE SECCIÓN */}
+          <View style={styles.sectionRow}>
+            <Text style={[styles.sectionHeading, { color: colors.text }]}>
+              {MESES[mesSeleccionado].completo}
+            </Text>
+            <Text style={[styles.sectionCountBadge, { color: colors.subtext }]}>
+              {actividadesFiltradas.length}{" "}
+              {actividadesFiltradas.length === 1 ? "actividad" : "actividades"}
+            </Text>
+          </View>
 
-                {/* DISCIPLINAS Y SUBFASES */}
-                <View style={styles.eventFooterRow}>
-                  {act.disciplinas && act.disciplinas.length > 0 ? (
-                    <View style={styles.disciplinasStrip}>
-                      <Ionicons
-                        name="fitness-outline"
-                        size={12}
-                        color={colors.subtext}
-                      />
-                      <Text
-                        style={[
-                          styles.disciplinasText,
-                          { color: colors.subtext },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {act.disciplinas.map((d) => d.nombre).join(" • ")}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {act.sub_actividades && act.sub_actividades.length > 0 && (
-                    <View
-                      style={[
-                        styles.subfasePill,
-                        { backgroundColor: colors.primarySoft },
-                      ]}
-                    >
-                      <Ionicons
-                        name="git-branch-outline"
-                        size={11}
-                        color={colors.primary}
-                      />
-                      <Text
-                        style={[
-                          styles.subfasePillText,
-                          { color: colors.primary },
-                        ]}
-                      >
-                        {act.sub_actividades.length} Fases
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-
-              {/* FLECHA DETALLE */}
+          {/* LISTADO DE ACTIVIDADES */}
+          {actividadesFiltradas.length === 0 ? (
+            <View
+              style={[
+                styles.emptyMonthCard,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
               <View
                 style={[
-                  styles.arrowCircle,
+                  styles.emptyMonthIconCircle,
                   { backgroundColor: colors.inputBg },
                 ]}
               >
                 <Ionicons
-                  name="chevron-forward"
-                  size={16}
+                  name="calendar-clear-outline"
+                  size={28}
                   color={colors.subtext}
                 />
               </View>
-            </TouchableOpacity>
-          );
-        })
+              <Text style={[styles.emptyMonthTitle, { color: colors.text }]}>
+                Sin eventos en este mes
+              </Text>
+              <Text style={[styles.emptyMonthSub, { color: colors.subtext }]}>
+                No se programaron actividades durante{" "}
+                {MESES[mesSeleccionado].completo}.
+              </Text>
+            </View>
+          ) : (
+            actividadesFiltradas.map((act) => {
+              const colorNomenclatura =
+                act.nomenclatura?.color_hex || colors.primary;
+              const fechaData = parsearBloqueFecha(
+                act.fecha_inicio,
+                act.fecha_fin,
+              );
+
+              return (
+                <TouchableOpacity
+                  key={act.id}
+                  style={[
+                    styles.eventCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => handleVerDetalle(act.id)}
+                  activeOpacity={0.8}
+                >
+                  <View
+                    style={[
+                      styles.dateTicketBox,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.ticketMonth, { color: colors.primary }]}
+                    >
+                      {fechaData.mesNom}
+                    </Text>
+                    <Text style={[styles.ticketDay, { color: colors.text }]}>
+                      {fechaData.dia}
+                    </Text>
+                    {fechaData.esRango && (
+                      <Text
+                        style={[styles.ticketRange, { color: colors.subtext }]}
+                      >
+                        al {fechaData.diaFin}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={styles.eventInfo}>
+                    <View style={styles.eventTopRow}>
+                      <View
+                        style={[
+                          styles.categoryTag,
+                          {
+                            backgroundColor: `${colorNomenclatura}18`,
+                            borderColor: `${colorNomenclatura}35`,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.categoryDot,
+                            { backgroundColor: colorNomenclatura },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.categoryTagText,
+                            { color: colorNomenclatura },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {act.nomenclatura?.nombre || "Evento General"}
+                        </Text>
+                      </View>
+
+                      {act.requiere_asistencia && (
+                        <View
+                          style={[
+                            styles.asistenciaBadge,
+                            {
+                              backgroundColor: isDark ? "#064e3b" : "#f0fdf4",
+                              borderColor: isDark ? "#059669" : "#bbf7d0",
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="shield-checkmark"
+                            size={11}
+                            color={isDark ? "#4ade80" : "#16a34a"}
+                          />
+                          <Text
+                            style={[
+                              styles.asistenciaBadgeText,
+                              { color: isDark ? "#4ade80" : "#16a34a" },
+                            ]}
+                          >
+                            Lista
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <Text
+                      style={[styles.eventTitle, { color: colors.text }]}
+                      numberOfLines={2}
+                    >
+                      {act.titulo}
+                    </Text>
+
+                    <View style={styles.eventFooterRow}>
+                      {act.disciplinas && act.disciplinas.length > 0 ? (
+                        <View style={styles.disciplinasStrip}>
+                          <Ionicons
+                            name="fitness-outline"
+                            size={12}
+                            color={colors.subtext}
+                          />
+                          <Text
+                            style={[
+                              styles.disciplinasText,
+                              { color: colors.subtext },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {act.disciplinas.map((d) => d.nombre).join(" • ")}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {act.sub_actividades &&
+                        act.sub_actividades.length > 0 && (
+                          <View
+                            style={[
+                              styles.subfasePill,
+                              { backgroundColor: colors.primarySoft },
+                            ]}
+                          >
+                            <Ionicons
+                              name="git-branch-outline"
+                              size={11}
+                              color={colors.primary}
+                            />
+                            <Text
+                              style={[
+                                styles.subfasePillText,
+                                { color: colors.primary },
+                              ]}
+                            >
+                              {act.sub_actividades.length} Fases
+                            </Text>
+                          </View>
+                        )}
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.arrowCircle,
+                      { backgroundColor: colors.inputBg },
+                    ]}
+                  >
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={colors.subtext}
+                    />
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </>
       )}
 
-      {/* MODAL DE DETALLES TÉCNICOS (SOLO LECTURA) */}
+      {/* MODAL DE DETALLES */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -610,7 +676,6 @@ export default function AgendaAnualView() {
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            {/* TIRADOR DE ARRASTRE */}
             <View
               style={[styles.sheetHandle, { backgroundColor: colors.border }]}
             />
@@ -668,7 +733,6 @@ export default function AgendaAnualView() {
                   </Text>
                 ) : null}
 
-                {/* BOTÓN PARA TOMAR ASISTENCIA (SI ESTÁ ABIERTO) */}
                 {detalleActividad.actividad.requiere_asistencia &&
                   detalleActividad.estadoAsistencia === "Abierto" && (
                     <TouchableOpacity
@@ -696,7 +760,6 @@ export default function AgendaAnualView() {
                     </TouchableOpacity>
                   )}
 
-                {/* TARJETAS DE DATOS TÉCNICOS */}
                 <View style={styles.metricsGrid}>
                   <View
                     style={[
@@ -843,7 +906,6 @@ export default function AgendaAnualView() {
                   </View>
                 )}
 
-                {/* SUBFASES */}
                 {detalleActividad.actividad.sub_actividades &&
                   detalleActividad.actividad.sub_actividades.length > 0 && (
                     <View style={styles.subFasesContainer}>
@@ -947,7 +1009,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroBadgeGroup: {
     flexDirection: "row",
@@ -964,9 +1026,18 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.5,
   },
-  heroTotalText: {
+  statsActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  statsActionBtnText: {
     fontSize: 11,
-    fontWeight: "500",
+    fontWeight: "700",
   },
   heroTitle: {
     fontSize: 18,

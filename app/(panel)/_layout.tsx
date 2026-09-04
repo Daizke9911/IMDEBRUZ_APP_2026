@@ -635,66 +635,26 @@ export default function PanelLayout() {
                       setModalSubmenuVisible(false);
                       router.push({
                         pathname: "/(panel)/gestion",
-                        params: { seccion: "nutricion" },
+                        params: { seccion: "atletas" },
                       });
                     }}
                   >
                     <View
                       style={[
                         styles.submenuIconCircle,
-                        { backgroundColor: "#f0fdf4" },
+                        { backgroundColor: "#faf5ff" },
                       ]}
                     >
                       <Ionicons
-                        name="restaurant-outline"
+                        name="people-outline"
                         size={20}
-                        color="#16a34a"
+                        color="#9333ea"
                       />
                     </View>
                     <Text
                       style={[styles.submenuItemText, { color: colors.text }]}
                     >
-                      Planes Nutricionales
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={colors.subtext}
-                    />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.submenuItem,
-                      {
-                        backgroundColor: colors.inputBg,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                    onPress={() => {
-                      setModalSubmenuVisible(false);
-                      router.push({
-                        pathname: "/(panel)/gestion",
-                        params: { seccion: "fisicos" },
-                      });
-                    }}
-                  >
-                    <View
-                      style={[
-                        styles.submenuIconCircle,
-                        { backgroundColor: colors.primarySoft },
-                      ]}
-                    >
-                      <Ionicons
-                        name="barbell-outline"
-                        size={20}
-                        color={colors.primary}
-                      />
-                    </View>
-                    <Text
-                      style={[styles.submenuItemText, { color: colors.text }]}
-                    >
-                      Planes Físicos
+                      Lista de Atletas
                     </Text>
                     <Ionicons
                       name="chevron-forward"
@@ -755,46 +715,6 @@ export default function PanelLayout() {
                       setModalSubmenuVisible(false);
                       router.push({
                         pathname: "/(panel)/gestion",
-                        params: { seccion: "atletas" },
-                      });
-                    }}
-                  >
-                    <View
-                      style={[
-                        styles.submenuIconCircle,
-                        { backgroundColor: "#faf5ff" },
-                      ]}
-                    >
-                      <Ionicons
-                        name="people-outline"
-                        size={20}
-                        color="#9333ea"
-                      />
-                    </View>
-                    <Text
-                      style={[styles.submenuItemText, { color: colors.text }]}
-                    >
-                      Lista de Atletas
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={colors.subtext}
-                    />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.submenuItem,
-                      {
-                        backgroundColor: colors.inputBg,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                    onPress={() => {
-                      setModalSubmenuVisible(false);
-                      router.push({
-                        pathname: "/(panel)/gestion",
                         params: { seccion: "club" },
                       });
                     }}
@@ -815,6 +735,86 @@ export default function PanelLayout() {
                       style={[styles.submenuItemText, { color: colors.text }]}
                     >
                       Club
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.subtext}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      setModalSubmenuVisible(false);
+                      router.push({
+                        pathname: "/(panel)/gestion",
+                        params: { seccion: "nutricion" },
+                      });
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.submenuIconCircle,
+                        { backgroundColor: "#f0fdf4" },
+                      ]}
+                    >
+                      <Ionicons
+                        name="restaurant-outline"
+                        size={20}
+                        color="#16a34a"
+                      />
+                    </View>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Planes Nutricionales
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.subtext}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      setModalSubmenuVisible(false);
+                      router.push({
+                        pathname: "/(panel)/gestion",
+                        params: { seccion: "fisicos" },
+                      });
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.submenuIconCircle,
+                        { backgroundColor: colors.primarySoft },
+                      ]}
+                    >
+                      <Ionicons
+                        name="barbell-outline"
+                        size={20}
+                        color={colors.primary}
+                      />
+                    </View>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Planes Físicos
                     </Text>
                     <Ionicons
                       name="chevron-forward"

@@ -1,17 +1,11 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
 import AgendaAnualView from "@/components/entrenador/agenda/AgendaAnualVista";
+import AtletasView from "@/components/entrenador/atletas/AtletasVista";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
@@ -27,77 +21,11 @@ export default function GestionScreen() {
     }
   }, [params.seccion]);
 
-  const tabs: {
-    key: SeccionGestion;
-    label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-  }[] = [
-    { key: "nutricion", label: "Nutrición", icon: "restaurant-outline" },
-    { key: "fisicos", label: "Físicos", icon: "barbell-outline" },
-    { key: "agenda", label: "Agenda", icon: "calendar-outline" },
-    { key: "atletas", label: "Atletas", icon: "people-outline" },
-    { key: "club", label: "Club", icon: "shield-outline" },
-  ];
-
   return (
     <LinearGradient colors={colors.screenGradient} style={styles.container}>
       <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
-      {/* Barra horizontal de pestañas internas */}
-      <View
-        style={[
-          styles.tabHeader,
-          {
-            backgroundColor: colors.card,
-            borderBottomColor: colors.border,
-          },
-        ]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabScroll}
-        >
-          {tabs.map((tab) => {
-            const activo = seccionActiva === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[
-                  styles.tabButton,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: colors.border,
-                  },
-                  activo && {
-                    backgroundColor: colors.primarySoft,
-                    borderColor: colors.primary,
-                  },
-                ]}
-                onPress={() => setSeccionActiva(tab.key)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={tab.icon}
-                  size={16}
-                  color={activo ? colors.primary : colors.subtext}
-                />
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    { color: activo ? colors.primary : colors.subtext },
-                    activo && styles.tabLabelActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Contenido dinámico según la sección seleccionada */}
+      {/* Contenido dinámico según la sección seleccionada desde el menú */}
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -139,21 +67,7 @@ export default function GestionScreen() {
         {/* VISTA DE AGENDA ANUAL */}
         {seccionActiva === "agenda" && <AgendaAnualView />}
 
-        {seccionActiva === "atletas" && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Lista de Atletas Registrados
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-              Directorio técnico, fichas médicas y datos de contacto.
-            </Text>
-          </View>
-        )}
+        {seccionActiva === "atletas" && <AtletasView />}
 
         {seccionActiva === "club" && (
           <View
@@ -179,31 +93,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     position: "relative",
-  },
-  tabHeader: {
-    borderBottomWidth: 1,
-    paddingVertical: 10,
-    zIndex: 1,
-  },
-  tabScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  tabButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-  },
-  tabLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  tabLabelActive: {
-    fontWeight: "700",
   },
   content: {
     padding: 18,

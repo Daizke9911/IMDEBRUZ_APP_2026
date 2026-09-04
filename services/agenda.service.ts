@@ -94,6 +94,45 @@ export interface GuardarAsistenciaPayload {
   }[];
 }
 
+export interface ResumenEstadisticasEntrenador {
+  total_eventos_convocados: number;
+  eventos_asistidos: number;
+  cumplimiento_entrenador: number;
+  total_atletas_nomina: number;
+  tasa_asistencia_global: number;
+  total_comunidad_externa: number;
+}
+
+export interface AtletaEstadistica {
+  atleta_id: number;
+  nombre: string;
+  cedula: string;
+  foto_perfil_url?: string | null;
+  presentes: number;
+  ausentes: number;
+  justificados: number;
+  total_eventos: number;
+  porcentaje: number;
+  ultima_nota?: string | null;
+}
+
+export interface AsistenciaMesData {
+  mes_numero: number;
+  mes: string;
+  presentes: number;
+  total: number;
+  porcentaje: number;
+}
+
+export interface EstadisticasEntrenadorData {
+  agenda: { id: number; anio: number };
+  entrenador: { id: number; disciplina: string };
+  resumen: ResumenEstadisticasEntrenador;
+  top_atletas: AtletaEstadistica[];
+  alertas_inasistencia: AtletaEstadistica[];
+  asistencia_mensual: AsistenciaMesData[];
+}
+
 export const AgendaService = {
   // Obtiene listado general de agendas
   getAgendas: async () => {
@@ -151,5 +190,10 @@ export const AgendaService = {
       data,
     );
     return response.data;
+  },
+
+  getEstadisticasEntrenador: async (): Promise<EstadisticasEntrenadorData> => {
+    const response = await api.get("/agenda-deportiva/entrenador/estadisticas");
+    return response.data?.data;
   },
 };
