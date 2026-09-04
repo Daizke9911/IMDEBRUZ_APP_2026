@@ -588,8 +588,6 @@ export default function PanelLayout() {
 
         <Tabs.Screen name="motivacion" options={{ href: null }} />
         <Tabs.Screen name="estadisticas" options={{ href: null }} />
-        <Tabs.Screen name="evaluaciones" options={{ href: null }} />
-        <Tabs.Screen name="atletas" options={{ href: null }} />
       </Tabs>
 
       {/* MODAL INFERIOR: SUBMENÚS FLOTANTES */}

@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
+import AgendaAnualView from "@/components/entrenador/agenda/AgendaAnualVista";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
@@ -135,21 +136,8 @@ export default function GestionScreen() {
           </View>
         )}
 
-        {seccionActiva === "agenda" && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Agenda y Calendario de Campo
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-              Planificación de entrenamientos, chequeos médicos y competencias.
-            </Text>
-          </View>
-        )}
+        {/* VISTA DE AGENDA ANUAL */}
+        {seccionActiva === "agenda" && <AgendaAnualView />}
 
         {seccionActiva === "atletas" && (
           <View
