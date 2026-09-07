@@ -11,6 +11,7 @@ import {
   ScrollView,
   Dimensions,
   Image,
+  Keyboard,
 } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -47,7 +48,7 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         ]}
       >
         <View style={styles.headerContentRow}>
-          {/* LADO IZQUIERDO (PARTE ANCHA): LOGO + TÍTULO */}
+          {/* LADO IZQUIERDO: LOGO + TÍTULO */}
           <View style={styles.headerLeftGroup}>
             <View
               style={[
@@ -77,7 +78,7 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
             </View>
           </View>
 
-          {/* LADO DERECHO (PARTE ANGOSTA): BOTÓN ENGRANAJE */}
+          {/* LADO DERECHO: BOTÓN ENGRANAJE */}
           <TouchableOpacity
             style={[
               styles.headerGearBtn,
@@ -263,6 +264,31 @@ function CustomTabBar({
   const bottomInset = Math.max(insets.bottom, 8);
   const esEntrenador = rolActivo === "entrenador";
 
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, () =>
+      setKeyboardVisible(true),
+    );
+    const hideSub = Keyboard.addListener(hideEvent, () =>
+      setKeyboardVisible(false),
+    );
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  if (keyboardVisible) {
+    return null;
+  }
+
   const getIconName = (
     routeName: string,
     isFocused: boolean,
@@ -334,13 +360,11 @@ function CustomTabBar({
 
         const onPress = () => {
           if (route.name === "gestion") {
-            // Se abre únicamente el submenú sin navegar ni recargar la pantalla de fondo
             onOpenSubmenu("gestion");
             return;
           }
 
           if (route.name === "progreso") {
-            // Se abre únicamente el submenú sin navegar ni recargar la pantalla de fondo
             onOpenSubmenu(
               esEntrenador ? "progreso_entrenador" : "progreso_atleta",
             );
@@ -482,7 +506,9 @@ export default function PanelLayout() {
 
     notify.success(
       "Modo Actualizado",
-      `Has cambiado al panel de ${nuevoRol === "entrenador" ? "Entrenador" : "Atleta"}.`,
+      `Has cambiado al panel de ${
+        nuevoRol === "entrenador" ? "Entrenador" : "Atleta"
+      }.`,
     );
 
     router.replace("/(panel)/dashboard");

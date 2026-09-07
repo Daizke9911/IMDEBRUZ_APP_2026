@@ -4,16 +4,15 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import MotivacionView from "@/components/atleta/MotivacionVista";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
+import AtletaNutricionVista from "@/components/atleta/nutricion/AtletaNutricionVista";
 
 export default function ProgresoScreen() {
   const params = useLocalSearchParams<{ seccion?: string }>();
@@ -55,80 +54,9 @@ export default function ProgresoScreen() {
 
   const esEntrenador = rolActivo === "entrenador";
 
-  // Pestañas para Atleta
-  const tabsAtleta = [
-    { key: "fisico", label: "Plan Físico", icon: "barbell-outline" },
-    { key: "nutricional", label: "Nutrición", icon: "restaurant-outline" },
-    { key: "motivacion", label: "Motivación", icon: "sparkles-outline" },
-    { key: "logros", label: "Logros", icon: "trophy-outline" },
-  ];
-
-  // Pestañas para Entrenador
-  const tabsEntrenador = [
-    { key: "personales", label: "Logros Personales", icon: "medal-outline" },
-    { key: "atletas", label: "Logros de Atletas", icon: "trophy-outline" },
-    { key: "estadisticas", label: "Estadísticas", icon: "stats-chart-outline" },
-  ];
-
-  const tabsActuales = esEntrenador ? tabsEntrenador : tabsAtleta;
-
   return (
     <LinearGradient colors={colors.screenGradient} style={styles.container}>
       <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
-
-      {/* BARRA SUPERIOR DE SUBSECCIONES */}
-      <View
-        style={[
-          styles.tabHeader,
-          {
-            backgroundColor: colors.card,
-            borderBottomColor: colors.border,
-          },
-        ]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabScroll}
-        >
-          {tabsActuales.map((tab) => {
-            const activo = seccionActiva === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[
-                  styles.tabBtn,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: colors.border,
-                  },
-                  activo && {
-                    backgroundColor: colors.primarySoft,
-                    borderColor: colors.primary,
-                  },
-                ]}
-                onPress={() => setSeccionActiva(tab.key)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={tab.icon as any}
-                  size={16}
-                  color={activo ? colors.primary : colors.subtext}
-                />
-                <Text
-                  style={[
-                    styles.tabText,
-                    { color: activo ? colors.primary : colors.subtext },
-                    activo && styles.tabTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
 
       {/* CONTENIDO MODULAR */}
       <ScrollView
@@ -158,22 +86,7 @@ export default function ProgresoScreen() {
               </View>
             )}
 
-            {seccionActiva === "nutricional" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Plan Nutricional Personalizado
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Consulta tu distribución de calorías, hidratación y
-                  recomendaciones dietéticas.
-                </Text>
-              </View>
-            )}
+            {seccionActiva === "nutricional" && <AtletaNutricionVista />}
 
             {seccionActiva === "logros" && (
               <View
@@ -263,31 +176,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
-  },
-  tabHeader: {
-    borderBottomWidth: 1,
-    paddingVertical: 10,
-    zIndex: 1,
-  },
-  tabScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  tabBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  tabTextActive: {
-    fontWeight: "700",
   },
   scrollArea: {
     flex: 1,

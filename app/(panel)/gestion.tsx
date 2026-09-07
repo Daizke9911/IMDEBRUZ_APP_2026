@@ -7,6 +7,7 @@ import { useTheme } from "@/context/ThemeContext";
 import AgendaAnualView from "@/components/entrenador/agenda/AgendaAnualVista";
 import AtletasView from "@/components/entrenador/atletas/AtletasVista";
 import ClubVista from "@/components/entrenador/club/ClubVista";
+import NutricionVista from "@/components/entrenador/nutricion/NutricionVista";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
@@ -31,22 +32,17 @@ export default function GestionScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {seccionActiva === "nutricion" && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Planes Nutricionales
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-              Asignación de dietas, macronutrientes y suplementación para
-              atletas.
-            </Text>
-          </View>
-        )}
+        {/* VISTA DE LISTA DE ATLETAS */}
+        {seccionActiva === "atletas" && <AtletasView />}
+
+        {/* VISTA DE AGENDA ANUAL */}
+        {seccionActiva === "agenda" && <AgendaAnualView />}
+
+        {/* VISTA DE CLUB DE ENTRENADOR */}
+        {seccionActiva === "club" && <ClubVista />}
+
+        {/* VISTA DE PLANES NUTRICIONALES */}
+        {seccionActiva === "nutricion" && <NutricionVista />}
 
         {seccionActiva === "fisicos" && (
           <View
@@ -64,15 +60,6 @@ export default function GestionScreen() {
             </Text>
           </View>
         )}
-
-        {/* VISTA DE AGENDA ANUAL */}
-        {seccionActiva === "agenda" && <AgendaAnualView />}
-
-        {/* VISTA DE LISTA DE ATLETAS */}
-        {seccionActiva === "atletas" && <AtletasView />}
-
-        {/* VISTA DE CLUB DE ENTRENADOR */}
-        {seccionActiva === "club" && <ClubVista />}
       </ScrollView>
     </LinearGradient>
   );
