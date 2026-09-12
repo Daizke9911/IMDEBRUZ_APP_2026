@@ -1,3 +1,4 @@
+// app/(panel)/progreso.tsx (o la ruta donde resida tu pantalla)
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -13,6 +14,14 @@ import MotivacionView from "@/components/atleta/MotivacionVista";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
 import AtletaNutricionVista from "@/components/atleta/nutricion/AtletaNutricionVista";
+
+import LogrosPersonalesView from "@/components/entrenador/logros/LogrosPersonalesVista";
+import LogrosClubView from "@/components/entrenador/logros/LogrosClubVista";
+import LogrosAtletasView from "@/components/entrenador/logros/LogrosAtletasVista";
+import EntrenadorRankingVista from "@/components/entrenador/logros/EntrenadorRankingVista";
+
+import AtletaLogrosVista from "@/components/atleta/logros/AtletaLogrosVista";
+import AtletaRankingVista from "@/components/atleta/logros/AtletaRankingVista";
 
 export default function ProgresoScreen() {
   const params = useLocalSearchParams<{ seccion?: string }>();
@@ -58,7 +67,6 @@ export default function ProgresoScreen() {
     <LinearGradient colors={colors.screenGradient} style={styles.container}>
       <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
 
-      {/* CONTENIDO MODULAR */}
       <ScrollView
         style={styles.scrollArea}
         contentContainerStyle={styles.contentContainer}
@@ -81,84 +89,24 @@ export default function ProgresoScreen() {
                 </Text>
                 <Text style={[styles.cardDesc, { color: colors.subtext }]}>
                   Aquí se mostrarán tus microciclos, series y ejercicios
-                  asignados por tu entrenador.
+                  asignados.
                 </Text>
               </View>
             )}
 
             {seccionActiva === "nutricional" && <AtletaNutricionVista />}
-
-            {seccionActiva === "logros" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Medallero y Marcas Personales
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Historial de marcas superadas y reconocimientos en
-                  competencias del instituto.
-                </Text>
-              </View>
-            )}
+            {seccionActiva === "logros" && <AtletaLogrosVista />}
+            {seccionActiva === "ranking" && <AtletaRankingVista />}
           </>
         )}
 
         {/* VISTAS DE ENTRENADOR */}
         {esEntrenador && (
           <>
-            {seccionActiva === "personales" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Logros del Cuerpo Técnico
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Certificaciones, reconocimientos e hitos alcanzados como
-                  entrenador.
-                </Text>
-              </View>
-            )}
-
-            {seccionActiva === "atletas" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Logros de Atletas a Cargo
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Seguimiento de podios y clasificaciones obtenidas por tus
-                  atletas.
-                </Text>
-              </View>
-            )}
-
-            {seccionActiva === "estadisticas" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Métricas y Rendimiento General
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Gráficas comparativas de evolución física y asistencia grupal.
-                </Text>
-              </View>
-            )}
+            {seccionActiva === "personales" && <LogrosPersonalesView />}
+            {seccionActiva === "club" && <LogrosClubView />}
+            {seccionActiva === "atletas" && <LogrosAtletasView />}
+            {seccionActiva === "estadisticas" && <EntrenadorRankingVista />}
           </>
         )}
       </ScrollView>
@@ -167,40 +115,16 @@ export default function ProgresoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    position: "relative",
-  },
+  container: { flex: 1, position: "relative" },
   loadingCenter: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
   },
-  scrollArea: {
-    flex: 1,
-  },
-  contentContainer: {
-    padding: 16,
-    paddingBottom: 95,
-  },
-  card: {
-    padding: 18,
-    borderRadius: 14,
-    borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 6,
-  },
-  cardDesc: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
+  scrollArea: { flex: 1 },
+  contentContainer: { padding: 16, paddingBottom: 95 },
+  card: { padding: 18, borderRadius: 14, borderWidth: 1, elevation: 2 },
+  cardTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 6 },
+  cardDesc: { fontSize: 13, lineHeight: 18 },
 });

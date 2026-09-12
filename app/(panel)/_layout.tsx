@@ -37,7 +37,6 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
 
   return (
     <View style={[styles.headerWrapper, { shadowColor: colors.primary }]}>
-      {/* CUERPO PRINCIPAL DEL ENCABEZADO */}
       <View
         style={[
           styles.headerBody,
@@ -48,7 +47,6 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         ]}
       >
         <View style={styles.headerContentRow}>
-          {/* LADO IZQUIERDO: LOGO + TÍTULO */}
           <View style={styles.headerLeftGroup}>
             <View
               style={[
@@ -78,7 +76,6 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
             </View>
           </View>
 
-          {/* LADO DERECHO: BOTÓN ENGRANAJE */}
           <TouchableOpacity
             style={[
               styles.headerGearBtn,
@@ -99,7 +96,6 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         </View>
       </View>
 
-      {/* BORDE/LÍNEA INFERIOR DE LA CUÑA DIAGONAL */}
       <View
         style={[
           styles.headerSlopeBorder,
@@ -110,7 +106,6 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         ]}
       />
 
-      {/* CUÑA DIAGONAL */}
       <View
         style={[
           styles.headerSlopeWedge,
@@ -862,6 +857,7 @@ export default function PanelLayout() {
                 </Text>
 
                 <View style={styles.submenuList}>
+                  {/* 1. LOGROS PERSONALES */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -902,6 +898,7 @@ export default function PanelLayout() {
                     />
                   </TouchableOpacity>
 
+                  {/* 2. LOGROS DE ATLETAS */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -942,6 +939,48 @@ export default function PanelLayout() {
                     />
                   </TouchableOpacity>
 
+                  {/* 3. LOGROS DEL CLUB (NUEVO) */}
+                  <TouchableOpacity
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      setModalSubmenuVisible(false);
+                      router.push({
+                        pathname: "/(panel)/progreso",
+                        params: { seccion: "club" },
+                      });
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.submenuIconCircle,
+                        { backgroundColor: "#eff6ff" },
+                      ]}
+                    >
+                      <Ionicons
+                        name="shield-outline"
+                        size={20}
+                        color="#2563eb"
+                      />
+                    </View>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Logros del Club
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.subtext}
+                    />
+                  </TouchableOpacity>
+
+                  {/* 4. ESTADÍSTICAS */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -961,19 +1000,19 @@ export default function PanelLayout() {
                     <View
                       style={[
                         styles.submenuIconCircle,
-                        { backgroundColor: "#f0fdf4" },
+                        { backgroundColor: "#eff6ff" },
                       ]}
                     >
                       <Ionicons
-                        name="stats-chart-outline"
+                        name="podium-outline"
                         size={20}
-                        color="#16a34a"
+                        color="#2563eb"
                       />
                     </View>
                     <Text
                       style={[styles.submenuItemText, { color: colors.text }]}
                     >
-                      Estadísticas
+                      Ranking Interno
                     </Text>
                     <Ionicons
                       name="chevron-forward"
@@ -1154,6 +1193,46 @@ export default function PanelLayout() {
                       color={colors.subtext}
                     />
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.submenuItem,
+                      {
+                        backgroundColor: colors.inputBg,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      setModalSubmenuVisible(false);
+                      router.push({
+                        pathname: "/(panel)/progreso",
+                        params: { seccion: "ranking" },
+                      });
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.submenuIconCircle,
+                        { backgroundColor: "#eff6ff" },
+                      ]}
+                    >
+                      <Ionicons
+                        name="podium-outline"
+                        size={20}
+                        color="#2563eb"
+                      />
+                    </View>
+                    <Text
+                      style={[styles.submenuItemText, { color: colors.text }]}
+                    >
+                      Ranking Deportivo
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.subtext}
+                    />
+                  </TouchableOpacity>
                 </View>
               </>
             )}
@@ -1248,7 +1327,6 @@ export default function PanelLayout() {
                 </TouchableOpacity>
               )}
 
-              {/* BOTÓN AJUSTES */}
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
