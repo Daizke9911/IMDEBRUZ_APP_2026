@@ -506,7 +506,10 @@ export default function PanelLayout() {
       }.`,
     );
 
-    router.replace("/(panel)/dashboard");
+    router.replace({
+      pathname: "/(panel)/dashboard",
+      params: { modo: nuevoRol, ts: Date.now() },
+    });
   };
 
   if (loading) {
@@ -532,6 +535,7 @@ export default function PanelLayout() {
   return (
     <>
       <Tabs
+        key={rolActivo ?? "default"}
         tabBar={(props) => (
           <CustomTabBar
             {...props}

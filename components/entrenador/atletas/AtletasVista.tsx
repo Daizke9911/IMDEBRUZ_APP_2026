@@ -7,11 +7,14 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Modal,
+  ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
 import { useAlert } from "@/context/AlertContext";
 import { AtletaApiService, AtletaItem } from "@/services/atleta.service";
+import { descargarYCompartirPdf } from "@/utils/pdfDownloader";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import AtletaDetalleModal from "./AtletaDetalleModal";
 import AtletaFormModal from "./AtletaFormModal";
 
@@ -23,6 +26,11 @@ export default function AtletasView() {
   const [atletas, setAtletas] = useState<AtletaItem[]>([]);
   const [search, setSearch] = useState("");
 
+  // Paginación
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [total, setTotal] = useState(0);
+
   // Modales
   const [detalleVisible, setDetalleVisible] = useState(false);
   const [atletaSeleccionado, setAtletaSeleccionado] =
@@ -31,22 +39,37 @@ export default function AtletasView() {
   const [formVisible, setFormVisible] = useState(false);
   const [atletaAEditar, setAtletaAEditar] = useState<AtletaItem | null>(null);
 
-  // Modal de confirmación de eliminación
+  // Modales de eliminación
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [clubModalVisible, setClubModalVisible] = useState(false);
   const [atletaAEliminar, setAtletaAEliminar] = useState<AtletaItem | null>(
     null,
   );
   const [eliminando, setEliminando] = useState(false);
 
+  // Estados de descarga PDF
+  const [descargandoNomina, setDescargandoNomina] = useState(false);
+  const [descargandoExpedienteId, setDescargandoExpedienteId] = useState<
+    number | null
+  >(null);
+
   useEffect(() => {
     cargarAtletas();
   }, []);
 
-  const cargarAtletas = async (query = search) => {
+  const cargarAtletas = async (query = search, pagina = page) => {
     try {
       setLoading(true);
-      const res = await AtletaApiService.listar({ search: query, perPage: 50 });
+      const res = await AtletaApiService.listar({
+        search: query,
+        page: pagina,
+        perPage: 15,
+      });
+
       setAtletas(res?.data || []);
+      setPage(res?.current_page || 1);
+      setLastPage(res?.last_page || 1);
+      setTotal(res?.total || 0);
     } catch (error) {
       console.error("Error al obtener atletas:", error);
     } finally {
@@ -54,9 +77,14 @@ export default function AtletasView() {
     }
   };
 
+  // Pull to refresh compartido: recarga la página 1 conservando el término de búsqueda
+  const { refreshControl } = usePullToRefresh(async () => {
+    await cargarAtletas(search, 1);
+  });
+
   const handleBuscar = (texto: string) => {
     setSearch(texto);
-    cargarAtletas(texto);
+    cargarAtletas(texto, 1);
   };
 
   const abrirModalEliminar = (atleta: AtletaItem) => {
@@ -64,18 +92,23 @@ export default function AtletasView() {
     setDeleteModalVisible(true);
   };
 
-  const ejecutarEliminar = async () => {
+  const ejecutarEliminar = async (removerClub: boolean = false) => {
     if (!atletaAEliminar) return;
     try {
       setEliminando(true);
-      await AtletaApiService.eliminar(atletaAEliminar.id);
+      await AtletaApiService.eliminar(atletaAEliminar.id, removerClub);
       notify.success(
         "Atleta Archivado",
-        "El expediente fue retirado del directorio activo.",
+        removerClub
+          ? "El expediente fue archivado y desvinculado del club."
+          : "El expediente fue retirado del directorio activo.",
       );
       setDeleteModalVisible(false);
+      setClubModalVisible(false);
       setAtletaAEliminar(null);
-      cargarAtletas(search);
+
+      const nuevaPagina = atletas.length === 1 && page > 1 ? page - 1 : page;
+      cargarAtletas(search, nuevaPagina);
     } catch (error: any) {
       const msg =
         error.response?.data?.message || "No se pudo archivar el expediente.";
@@ -85,9 +118,65 @@ export default function AtletasView() {
     }
   };
 
+  const handleConfirmarEliminacion = () => {
+    if (!atletaAEliminar) return;
+
+    if (atletaAEliminar.club_vinculado) {
+      setDeleteModalVisible(false);
+      setClubModalVisible(true);
+    } else {
+      ejecutarEliminar(false);
+    }
+  };
+
+  const handleDescargarNomina = async () => {
+    try {
+      setDescargandoNomina(true);
+      await descargarYCompartirPdf(
+        "/personas/atletas/reportes/nomina-pdf",
+        `nomina_atletas_${Date.now()}.pdf`,
+      );
+      notify.success(
+        "Nómina Descargada",
+        "El padrón general de atletas fue generado con éxito.",
+      );
+    } catch (error: any) {
+      notify.error(
+        "Error al descargar",
+        error.message || "No se pudo generar el reporte general.",
+      );
+    } finally {
+      setDescargandoNomina(false);
+    }
+  };
+
+  const handleDescargarExpediente = async (
+    atletaId: number,
+    nombreCompleto: string,
+  ) => {
+    try {
+      setDescargandoExpedienteId(atletaId);
+      await descargarYCompartirPdf(
+        `/personas/atletas/${atletaId}/reportes/expediente-pdf`,
+        `expediente_${atletaId}_${Date.now()}.pdf`,
+      );
+      notify.success(
+        "Expediente Descargado",
+        `Expediente integral de ${nombreCompleto} generado.`,
+      );
+    } catch (error: any) {
+      notify.error(
+        "Error al descargar",
+        error.message || "No se pudo generar el expediente en PDF.",
+      );
+    } finally {
+      setDescargandoExpedienteId(null);
+    }
+  };
+
   return (
     <View style={styles.container}>
-      {/* BARRA SUPERIOR: BUSCADOR Y BOTÓN NUEVO */}
+      {/* BARRA SUPERIOR: BUSCADOR, BOTÓN PDF Y BOTÓN NUEVO */}
       <View style={styles.topBar}>
         <View
           style={[
@@ -111,153 +200,289 @@ export default function AtletasView() {
         </View>
 
         <TouchableOpacity
+          style={[
+            styles.pdfHeaderBtn,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          onPress={handleDescargarNomina}
+          disabled={descargandoNomina}
+          activeOpacity={0.7}
+        >
+          {descargandoNomina ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <>
+              <Ionicons
+                name="document-text-outline"
+                size={17}
+                color={colors.primary}
+              />
+              <Text style={[styles.pdfHeaderBtnText, { color: colors.text }]}>
+                PDF
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[styles.createBtn, { backgroundColor: colors.primary }]}
           onPress={() => {
             setAtletaAEditar(null);
             setFormVisible(true);
           }}
+          activeOpacity={0.8}
         >
           <Ionicons name="add" size={18} color="#ffffff" />
           <Text style={styles.createBtnText}>Nuevo</Text>
         </TouchableOpacity>
       </View>
 
-      {/* LISTADO ESTÁTICO SEGURO */}
-      {loading ? (
-        <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: colors.subtext }]}>
-            Cargando nómina de atletas...
-          </Text>
-        </View>
-      ) : atletas.length === 0 ? (
-        <View
-          style={[
-            styles.emptyCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Ionicons name="people-outline" size={40} color={colors.subtext} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            Sin Atletas Registrados
-          </Text>
-          <Text style={[styles.emptySub, { color: colors.subtext }]}>
-            {search
-              ? "No se encontraron coincidencias para esta búsqueda."
-              : "Comienza registrando a tus atletas de campo."}
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.listContent}>
-          {atletas.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.card,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.cardHeader}>
-                <View style={styles.nameBlock}>
-                  <Text style={[styles.cardName, { color: colors.text }]}>
-                    {item.nombre} {item.apellido}
-                  </Text>
-                  <Text style={[styles.cardId, { color: colors.subtext }]}>
-                    {item.cedula
-                      ? `CI: ${item.cedula}`
-                      : "Menor de edad (Sin CI)"}{" "}
-                    • {item.edad} años
+      {/* ÁREA DE CONTENIDO CON PULL TO REFRESH */}
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContentArea}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+      >
+        {loading ? (
+          <View style={styles.centerLoading}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.subtext }]}>
+              Cargando nómina de atletas...
+            </Text>
+          </View>
+        ) : atletas.length === 0 ? (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="people-outline" size={40} color={colors.subtext} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              Sin Atletas Registrados
+            </Text>
+            <Text style={[styles.emptySub, { color: colors.subtext }]}>
+              {search
+                ? "No se encontraron coincidencias para esta búsqueda."
+                : "Desliza hacia abajo para refrescar o registra a un atleta."}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.listContent}>
+            {atletas.map((item) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.card,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.cardHeader}>
+                  <View style={styles.nameBlock}>
+                    <Text style={[styles.cardName, { color: colors.text }]}>
+                      {item.nombre} {item.apellido}
+                    </Text>
+                    <Text style={[styles.cardId, { color: colors.subtext }]}>
+                      {item.cedula
+                        ? `CI: ${item.cedula}`
+                        : "Menor de edad (Sin CI)"}{" "}
+                      • {item.edad} años
+                    </Text>
+                  </View>
+
+                  {item.atleta?.disciplinas?.[0] && (
+                    <View
+                      style={[
+                        styles.discBadge,
+                        { backgroundColor: colors.primarySoft },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.discBadgeText,
+                          { color: colors.primary },
+                        ]}
+                      >
+                        {item.atleta.disciplinas[0].nombre_disciplina}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* CONTACTO RÁPIDO */}
+                <View style={styles.contactRow}>
+                  <Ionicons
+                    name="call-outline"
+                    size={13}
+                    color={colors.subtext}
+                  />
+                  <Text style={[styles.contactText, { color: colors.subtext }]}>
+                    {item.telefono_movil || "Sin teléfono registrado"}
                   </Text>
                 </View>
 
-                {item.atleta?.disciplinas?.[0] && (
-                  <View
+                {/* BOTONERA DE ACCIONES */}
+                <View
+                  style={[styles.actionsRow, { borderTopColor: colors.border }]}
+                >
+                  <TouchableOpacity
                     style={[
-                      styles.discBadge,
-                      { backgroundColor: colors.primarySoft },
+                      styles.actionBtn,
+                      { backgroundColor: colors.inputBg },
                     ]}
+                    onPress={() => {
+                      setAtletaSeleccionado(item);
+                      setDetalleVisible(true);
+                    }}
                   >
+                    <Ionicons
+                      name="eye-outline"
+                      size={14}
+                      color={colors.primary}
+                    />
                     <Text
-                      style={[styles.discBadgeText, { color: colors.primary }]}
+                      style={[styles.actionBtnText, { color: colors.primary }]}
                     >
-                      {item.atleta.disciplinas[0].nombre_disciplina}
+                      Expediente
                     </Text>
-                  </View>
-                )}
-              </View>
+                  </TouchableOpacity>
 
-              {/* CONTACTO RÁPIDO */}
-              <View style={styles.contactRow}>
-                <Ionicons
-                  name="call-outline"
-                  size={13}
-                  color={colors.subtext}
-                />
-                <Text style={[styles.contactText, { color: colors.subtext }]}>
-                  {item.telefono_movil || "Sin teléfono registrado"}
-                </Text>
-              </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: colors.inputBg },
+                    ]}
+                    onPress={() => {
+                      setAtletaAEditar(item);
+                      setFormVisible(true);
+                    }}
+                  >
+                    <Ionicons
+                      name="create-outline"
+                      size={14}
+                      color={colors.text}
+                    />
+                    <Text
+                      style={[styles.actionBtnText, { color: colors.text }]}
+                    >
+                      Editar
+                    </Text>
+                  </TouchableOpacity>
 
-              {/* BOTONERA DE ACCIONES */}
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: colors.inputBg },
+                    ]}
+                    onPress={() =>
+                      handleDescargarExpediente(
+                        item.id,
+                        `${item.nombre} ${item.apellido}`,
+                      )
+                    }
+                    disabled={descargandoExpedienteId === item.id}
+                  >
+                    {descargandoExpedienteId === item.id ? (
+                      <ActivityIndicator size="small" color="#d97706" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="document-outline"
+                          size={14}
+                          color="#d97706"
+                        />
+                        <Text
+                          style={[styles.actionBtnText, { color: "#d97706" }]}
+                        >
+                          PDF
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtnDelete,
+                      { backgroundColor: isDark ? "#450a0a" : "#fef2f2" },
+                    ]}
+                    onPress={() => abrirModalEliminar(item)}
+                  >
+                    <Ionicons name="trash-outline" size={15} color="#dc2626" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+
+            {/* BARRA DE PAGINACIÓN */}
+            {lastPage > 1 && (
               <View
-                style={[styles.actionsRow, { borderTopColor: colors.border }]}
+                style={[
+                  styles.paginationRow,
+                  { borderTopColor: colors.border },
+                ]}
               >
                 <TouchableOpacity
                   style={[
-                    styles.actionBtn,
-                    { backgroundColor: colors.inputBg },
+                    styles.pageBtn,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                    page <= 1 && { opacity: 0.4 },
                   ]}
-                  onPress={() => {
-                    setAtletaSeleccionado(item);
-                    setDetalleVisible(true);
-                  }}
+                  onPress={() => cargarAtletas(search, page - 1)}
+                  disabled={page <= 1 || loading}
+                  activeOpacity={0.7}
                 >
-                  <Ionicons
-                    name="eye-outline"
-                    size={15}
-                    color={colors.primary}
-                  />
-                  <Text
-                    style={[styles.actionBtnText, { color: colors.primary }]}
-                  >
-                    Expediente
+                  <Ionicons name="chevron-back" size={16} color={colors.text} />
+                  <Text style={[styles.pageBtnText, { color: colors.text }]}>
+                    Anterior
                   </Text>
                 </TouchableOpacity>
 
+                <View style={styles.pageInfoContainer}>
+                  <Text style={[styles.pageInfoText, { color: colors.text }]}>
+                    Pág.{" "}
+                    <Text style={{ fontWeight: "bold", color: colors.primary }}>
+                      {page}
+                    </Text>{" "}
+                    de {lastPage}
+                  </Text>
+                  <Text
+                    style={[styles.pageTotalText, { color: colors.subtext }]}
+                  >
+                    {total} atletas
+                  </Text>
+                </View>
+
                 <TouchableOpacity
                   style={[
-                    styles.actionBtn,
-                    { backgroundColor: colors.inputBg },
+                    styles.pageBtn,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                    page >= lastPage && { opacity: 0.4 },
                   ]}
-                  onPress={() => {
-                    setAtletaAEditar(item);
-                    setFormVisible(true);
-                  }}
+                  onPress={() => cargarAtletas(search, page + 1)}
+                  disabled={page >= lastPage || loading}
+                  activeOpacity={0.7}
                 >
+                  <Text style={[styles.pageBtnText, { color: colors.text }]}>
+                    Siguiente
+                  </Text>
                   <Ionicons
-                    name="create-outline"
-                    size={15}
+                    name="chevron-forward"
+                    size={16}
                     color={colors.text}
                   />
-                  <Text style={[styles.actionBtnText, { color: colors.text }]}>
-                    Editar
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtnDelete,
-                    { backgroundColor: isDark ? "#450a0a" : "#fef2f2" },
-                  ]}
-                  onPress={() => abrirModalEliminar(item)}
-                >
-                  <Ionicons name="trash-outline" size={15} color="#dc2626" />
                 </TouchableOpacity>
               </View>
-            </View>
-          ))}
-        </View>
-      )}
+            )}
+          </View>
+        )}
+      </ScrollView>
 
       {/* MODAL EXPEDIENTE COMPLETO */}
       {detalleVisible && (
@@ -285,11 +510,11 @@ export default function AtletasView() {
             setFormVisible(false);
             setAtletaAEditar(null);
           }}
-          onSuccess={() => cargarAtletas(search)}
+          onSuccess={() => cargarAtletas(search, page)}
         />
       )}
 
-      {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN */}
+      {/* MODAL 1: CONFIRMACIÓN DE ELIMINACIÓN GENERAL */}
       <Modal
         visible={deleteModalVisible}
         transparent
@@ -340,7 +565,7 @@ export default function AtletasView() {
 
               <TouchableOpacity
                 style={styles.deleteBtn}
-                onPress={ejecutarEliminar}
+                onPress={handleConfirmarEliminacion}
                 disabled={eliminando}
               >
                 {eliminando ? (
@@ -351,6 +576,113 @@ export default function AtletasView() {
                     <Text style={styles.deleteBtnText}>Sí, Archivar</Text>
                   </>
                 )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 2: CONFIRMACIÓN DE DESVINCULACIÓN DEL CLUB */}
+      <Modal
+        visible={clubModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!eliminando) {
+            setClubModalVisible(false);
+            setAtletaAEliminar(null);
+          }
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.confirmDialog,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View
+              style={[
+                styles.warningCircle,
+                { backgroundColor: isDark ? "#3b1e08" : "#fef3c7" },
+              ]}
+            >
+              <Ionicons name="shield-outline" size={28} color="#d97706" />
+            </View>
+
+            <Text style={[styles.confirmTitle, { color: colors.text }]}>
+              ¿Remover también del Club?
+            </Text>
+
+            <Text style={[styles.confirmMessage, { color: colors.subtext }]}>
+              El atleta{" "}
+              <Text style={{ fontWeight: "bold", color: colors.text }}>
+                {atletaAEliminar
+                  ? `${atletaAEliminar.nombre} ${atletaAEliminar.apellido} `
+                  : ""}
+              </Text>
+              está registrado en tu club{" "}
+              <Text style={{ fontWeight: "bold", color: colors.primary }}>
+                "{atletaAEliminar?.club_vinculado?.nombre}"
+              </Text>
+              .{"\n\n"}¿Deseas desvincularlo también del club deportivo o solo
+              archivar su expediente de entrenador?
+            </Text>
+
+            <View style={styles.verticalActionsCol}>
+              <TouchableOpacity
+                style={styles.deleteBtnFull}
+                onPress={() => ejecutarEliminar(true)}
+                disabled={eliminando}
+              >
+                {eliminando ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <>
+                    <Ionicons name="trash-outline" size={16} color="#ffffff" />
+                    <Text style={styles.deleteBtnText}>
+                      Sí, Remover del Club y Archivar
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.secondaryActionBtn,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => ejecutarEliminar(false)}
+                disabled={eliminando}
+              >
+                <Ionicons
+                  name="archive-outline"
+                  size={16}
+                  color={colors.text}
+                />
+                <Text
+                  style={[styles.secondaryActionText, { color: colors.text }]}
+                >
+                  Solo Archivar de mi Nómina
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.cancelLinkBtn}
+                onPress={() => {
+                  setClubModalVisible(false);
+                  setAtletaAEliminar(null);
+                }}
+                disabled={eliminando}
+              >
+                <Text
+                  style={[styles.cancelLinkText, { color: colors.subtext }]}
+                >
+                  Cancelar
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -374,6 +706,19 @@ const styles = StyleSheet.create({
     height: 42,
   },
   searchInput: { flex: 1, fontSize: 13 },
+  pdfHeaderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    height: 42,
+    borderWidth: 1,
+  },
+  pdfHeaderBtnText: {
+    fontWeight: "bold",
+    fontSize: 13,
+  },
   createBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -383,14 +728,24 @@ const styles = StyleSheet.create({
     height: 42,
   },
   createBtnText: { color: "#ffffff", fontWeight: "bold", fontSize: 13 },
+  scrollArea: {
+    flex: 1,
+    width: "100%",
+  },
+  scrollContentArea: {
+    flexGrow: 1,
+    paddingBottom: 25,
+  },
   centerLoading: { paddingVertical: 60, alignItems: "center" },
   loadingText: { fontSize: 12.5, marginTop: 10 },
-  listContent: { gap: 10, paddingBottom: 20 },
+  listContent: { gap: 10 },
   emptyCard: {
     padding: 30,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: "center",
+    justifyContent: "center",
+    marginVertical: "auto",
   },
   emptyTitle: { fontSize: 15, fontWeight: "bold", marginTop: 8 },
   emptySub: { fontSize: 12, textAlign: "center", marginTop: 3 },
@@ -415,7 +770,7 @@ const styles = StyleSheet.create({
   contactText: { fontSize: 11.5 },
   actionsRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: 6,
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
@@ -425,17 +780,49 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
+    gap: 4,
     paddingVertical: 7,
+    paddingHorizontal: 4,
     borderRadius: 8,
   },
   actionBtnDelete: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
   },
-  actionBtnText: { fontSize: 12, fontWeight: "700" },
+  actionBtnText: { fontSize: 11.5, fontWeight: "700" },
+  paginationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    marginTop: 6,
+    borderTopWidth: 1,
+  },
+  pageBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  pageBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  pageInfoContainer: {
+    alignItems: "center",
+  },
+  pageInfoText: {
+    fontSize: 12,
+  },
+  pageTotalText: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.65)",
@@ -488,4 +875,41 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   deleteBtnText: { color: "#ffffff", fontSize: 13, fontWeight: "bold" },
+  verticalActionsCol: {
+    width: "100%",
+    gap: 9,
+  },
+  deleteBtnFull: {
+    width: "100%",
+    backgroundColor: "#dc2626",
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  secondaryActionBtn: {
+    width: "100%",
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  secondaryActionText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  cancelLinkBtn: {
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelLinkText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
 });

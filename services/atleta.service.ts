@@ -1,5 +1,11 @@
 import { api } from "./api";
 
+export interface FotoFilePayload {
+  uri: string;
+  name: string;
+  type: string;
+}
+
 export interface NacionalidadItem {
   id: number;
   nombre_nacionalidad: string;
@@ -32,15 +38,23 @@ export interface DisciplinaItem {
   nombre_disciplina: string;
 }
 
+export interface InstitucionEducativaItem {
+  id: number;
+  nombre_escuela: string;
+}
+
 export interface CatalogosAtletaData {
   nacionalidades: NacionalidadItem[];
   prefijos: PrefijoItem[];
   generos: GeneroItem[];
   comunidades: ComunidadItem[];
   disciplinas: DisciplinaItem[];
+  instituciones_educativas?: InstitucionEducativaItem[];
+  disciplina_entrenador_id?: number | null;
 }
 
 export interface FamiliarFormItem {
+  personaId?: number | null;
   nacionalidad_id: number;
   cedula: string;
   nombre: string;
@@ -102,6 +116,7 @@ export interface AtletaItem {
   genero_id?: number | null;
   comunidad_id?: number | null;
   telefono?: any;
+  club_vinculado?: { id: number; nombre: string } | null;
   nacionalidad?: { id: number; nombre_nacionalidad: string };
   genero?: { id: number; descripcion?: string };
   comunidad?: { id: number; comunidad: string };
@@ -111,6 +126,17 @@ export interface AtletaItem {
     disciplinas: DisciplinaAtleta[];
     morfologico?: MorfologicoAtleta | null;
     representantes?: RepresentanteAtleta[];
+    academia?: {
+      id: number;
+      nivel_academico?: string | null;
+      institucion_id?: number | null;
+      grado?: string | null;
+      turno?: string | null;
+      institucion?: {
+        id: number;
+        nombre_escuela: string;
+      };
+    } | null;
   };
 }
 
@@ -123,6 +149,7 @@ export interface AtletasPaginados {
 }
 
 export interface AtletaPayload {
+  persona_id?: number | null;
   nacionalidad_id: number | string;
   cedula?: string | null;
   nombre: string;
@@ -134,6 +161,7 @@ export interface AtletaPayload {
   correo?: string | null;
   comunidad_id?: number | null;
   direccion?: string | null;
+  foto_perfil?: FotoFilePayload | null;
   disciplinas_atleta: number[];
   observaciones?: string | null;
   tipo_sangre?: string | null;
@@ -156,6 +184,69 @@ export interface AtletaPayload {
     profesion_oficio?: string | null;
     es_representante_legal?: boolean;
   }[];
+  omitir_academia?: boolean;
+  nivel_academico?: string | null;
+  institucion_id?: number | null;
+  grado?: string | null;
+  turno?: string | null;
+}
+
+function convertirAFormData(
+  payload: AtletaPayload,
+  isUpdate = false,
+): FormData {
+  const fd = new FormData();
+
+  if (isUpdate) {
+    fd.append("_method", "PUT");
+  }
+
+  Object.entries(payload).forEach(([key, val]) => {
+    if (val === null || val === undefined) return;
+
+    if (key === "foto_perfil" && typeof val === "object" && (val as any).uri) {
+      fd.append("foto_perfil", {
+        uri: (val as any).uri,
+        name: (val as any).name || `foto_${Date.now()}.jpg`,
+        type: (val as any).type || "image/jpeg",
+      } as any);
+      return;
+    }
+
+    if (key === "disciplinas_atleta" && Array.isArray(val)) {
+      val.forEach((id, idx) => {
+        fd.append(`disciplinas_atleta[${idx}]`, String(id));
+      });
+      return;
+    }
+
+    if (key === "representantes_atleta" && Array.isArray(val)) {
+      val.forEach((rep, idx) => {
+        Object.entries(rep).forEach(([repKey, repVal]) => {
+          if (repVal !== null && repVal !== undefined) {
+            fd.append(
+              `representantes_atleta[${idx}][${repKey}]`,
+              typeof repVal === "boolean"
+                ? repVal
+                  ? "1"
+                  : "0"
+                : String(repVal),
+            );
+          }
+        });
+      });
+      return;
+    }
+
+    if (typeof val === "boolean") {
+      fd.append(key, val ? "1" : "0");
+      return;
+    }
+
+    fd.append(key, String(val));
+  });
+
+  return fd;
 }
 
 export const AtletaApiService = {
@@ -188,8 +279,26 @@ export const AtletaApiService = {
     return res.data;
   },
 
-  eliminar: async (id: number): Promise<any> => {
-    const res = await api.delete(`/personas/atletas/${id}`);
+  eliminar: async (id: number, removerClub: boolean = false): Promise<any> => {
+    const res = await api.delete(`/personas/atletas/${id}`, {
+      params: { remover_club: removerClub ? 1 : 0 },
+    });
+    return res.data;
+  },
+
+  verificarCedula: async (
+    cedula: string,
+    esFamiliar: boolean = false,
+  ): Promise<{
+    existe: boolean;
+    es_atleta?: boolean;
+    message: string;
+    persona?: any;
+  }> => {
+    const res = await api.post("/personas/atletas/verificar-cedula", {
+      cedula,
+      es_familiar: esFamiliar,
+    });
     return res.data;
   },
 };

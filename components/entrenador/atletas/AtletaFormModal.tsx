@@ -9,10 +9,13 @@ import {
   TextInput,
   ActivityIndicator,
   Switch,
+  Image,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
 import { useAlert } from "@/context/AlertContext";
+import { api } from "@/services/api";
 import {
   AtletaApiService,
   AtletaItem,
@@ -28,6 +31,20 @@ interface Props {
   onSuccess: () => void;
 }
 
+const NIVELES_ACADEMICOS = [
+  { key: "primaria", label: "Primaria" },
+  { key: "secundaria", label: "Secundaria" },
+  { key: "bachillerato", label: "Bachillerato" },
+  { key: "universidad", label: "Universidad" },
+];
+
+const TURNOS = [
+  { key: "manana", label: "Mañana" },
+  { key: "tarde", label: "Tarde" },
+  { key: "integral", label: "Integral" },
+  { key: "noche", label: "Noche" },
+];
+
 const PARENTESCOS = [
   "Madre",
   "Padre",
@@ -39,6 +56,27 @@ const PARENTESCOS = [
   "Hermano/a",
   "Tutor",
 ];
+
+const MESES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+const ANIO_ACTUAL = new Date().getFullYear();
+const ANIOS = Array.from(
+  { length: ANIO_ACTUAL - 1960 + 1 },
+  (_, i) => ANIO_ACTUAL - i,
+);
 
 export default function AtletaFormModal({
   visible,
@@ -54,9 +92,25 @@ export default function AtletaFormModal({
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [catalogos, setCatalogos] = useState<CatalogosAtletaData | null>(null);
 
-  // Pickers modales
+  // Estados de Foto de Perfil
+  const [fotoNueva, setFotoNueva] = useState<{
+    uri: string;
+    name: string;
+    type: string;
+  } | null>(null);
+  const [fotoExistente, setFotoExistente] = useState<string | null>(null);
+
+  // Modales de selección
   const [modalComunidadVisible, setModalComunidadVisible] = useState(false);
   const [filtroComunidad, setFiltroComunidad] = useState("");
+  const [modalInstitucionVisible, setModalInstitucionVisible] = useState(false);
+  const [filtroInstitucion, setFiltroInstitucion] = useState("");
+
+  // Modal de Fecha de Nacimiento
+  const [modalFechaVisible, setModalFechaVisible] = useState(false);
+  const [tempDia, setTempDia] = useState<number>(15);
+  const [tempMes, setTempMes] = useState<number>(6);
+  const [tempAnio, setTempAnio] = useState<number>(2012);
 
   // PASO 1: DATOS PERSONALES
   const [nacionalidadId, setNacionalidadId] = useState<number>(1);
@@ -79,7 +133,14 @@ export default function AtletaFormModal({
   const [disciplinaPickerVisible, setDisciplinaPickerVisible] = useState(false);
   const [observaciones, setObservaciones] = useState("");
 
-  // PASO 3: MORFOLOGÍA Y SALUD
+  // PASO 3: INFORMACIÓN ACADÉMICA
+  const [estudiaActualmente, setEstudiaActualmente] = useState(true);
+  const [nivelAcademico, setNivelAcademico] = useState("bachillerato");
+  const [institucionId, setInstitucionId] = useState<number | null>(null);
+  const [grado, setGrado] = useState("");
+  const [turno, setTurno] = useState("manana");
+
+  // PASO 4: MORFOLOGÍA Y SALUD
   const [tipoSangre, setTipoSangre] = useState("O+");
   const [lateralidad, setLateralidad] = useState("Diestro");
   const [tallaZapato, setTallaZapato] = useState("");
@@ -90,8 +151,20 @@ export default function AtletaFormModal({
   const [alergico, setAlergico] = useState(false);
   const [alergiaTexto, setAlergiaTexto] = useState("");
 
-  // PASO 4: FAMILIARES
+  // PASO 5: FAMILIARES
   const [familiares, setFamiliares] = useState<FamiliarFormItem[]>([]);
+  const [buscandoFamiliarIndex, setBuscandoFamiliarIndex] = useState<
+    number | null
+  >(null);
+
+  const [personaId, setPersonaId] = useState<number | null>(null);
+  const [buscandoPersona, setBuscandoPersona] = useState(false);
+  const [estadoBusqueda, setEstadoBusqueda] = useState<
+    "encontrado" | "disponible" | null
+  >(null);
+
+  const diasEnMes = new Date(tempAnio, tempMes, 0).getDate();
+  const DIAS = Array.from({ length: diasEnMes }, (_, i) => i + 1);
 
   useEffect(() => {
     if (visible) {
@@ -102,6 +175,184 @@ export default function AtletaFormModal({
     }
   }, [visible, atletaAEditar]);
 
+  const getFotoUrl = (foto?: string | null) => {
+    if (!foto) return null;
+    if (foto.startsWith("http://") || foto.startsWith("https://")) return foto;
+    const baseUrl = (api.defaults.baseURL || "").replace(
+      /\/api(\/v1)?\/?$/,
+      "",
+    );
+    const cleanPath = foto.startsWith("storage/") ? foto : `storage/${foto}`;
+    return `${baseUrl}/${cleanPath}`;
+  };
+
+  const handleSeleccionarFoto = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      notify.warning(
+        "Permiso Denegado",
+        "Se necesita acceso a la galería para seleccionar la foto de perfil.",
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      const asset = result.assets[0];
+      setFotoNueva({
+        uri: asset.uri,
+        name: asset.fileName || `atleta_${Date.now()}.jpg`,
+        type: asset.mimeType || "image/jpeg",
+      });
+    }
+  };
+
+  const handleQuitarFoto = () => {
+    setFotoNueva(null);
+    setFotoExistente(null);
+  };
+
+  const abrirModalFecha = () => {
+    if (fechaNacimiento && fechaNacimiento.includes("-")) {
+      const [y, m, d] = fechaNacimiento.split("-").map(Number);
+      if (!isNaN(y)) setTempAnio(y);
+      if (!isNaN(m)) setTempMes(m);
+      if (!isNaN(d)) setTempDia(d);
+    } else {
+      setTempAnio(2012);
+      setTempMes(6);
+      setTempDia(15);
+    }
+    setModalFechaVisible(true);
+  };
+
+  const confirmarFecha = () => {
+    const diaAjustado = Math.min(tempDia, diasEnMes);
+    const diaStr = String(diaAjustado).padStart(2, "0");
+    const mesStr = String(tempMes).padStart(2, "0");
+    setFechaNacimiento(`${tempAnio}-${mesStr}-${diaStr}`);
+    setModalFechaVisible(false);
+  };
+
+  const formatearFechaVista = (fechaIso: string) => {
+    if (!fechaIso) return "Seleccionar fecha...";
+    const [y, m, d] = fechaIso.split("-");
+    if (!y || !m || !d) return fechaIso;
+    const nombreMes = MESES[parseInt(m, 10) - 1] || m;
+    return `${parseInt(d, 10)} de ${nombreMes}, ${y}`;
+  };
+
+  const handleBuscarCedula = async () => {
+    if (!cedula.trim() || cedula.length < 6) {
+      notify.warning(
+        "Cédula Requerida",
+        "Ingresa un número de cédula válido (al menos 6 dígitos).",
+      );
+      return;
+    }
+
+    try {
+      setBuscandoPersona(true);
+      const res = await AtletaApiService.verificarCedula(cedula.trim(), false);
+
+      if (res.existe && res.persona) {
+        setPersonaId(res.persona.id);
+        if (res.persona.nacionalidad_id)
+          setNacionalidadId(res.persona.nacionalidad_id);
+        setNombre(res.persona.nombre || "");
+        setApellido(res.persona.apellido || "");
+        if (res.persona.fecha_nacimiento)
+          setFechaNacimiento(res.persona.fecha_nacimiento);
+        if (res.persona.genero_id) setGeneroId(res.persona.genero_id);
+        if (res.persona.comunidad_id) setComunidadId(res.persona.comunidad_id);
+        if (res.persona.correo) setCorreo(res.persona.correo);
+        if (res.persona.direccion) setDireccion(res.persona.direccion);
+        if (res.persona.prefijo_id) setPrefijoId(res.persona.prefijo_id);
+        if (res.persona.telefono)
+          setTelefonoNumero(String(res.persona.telefono));
+        if (res.persona.foto_perfil) setFotoExistente(res.persona.foto_perfil);
+
+        setEstadoBusqueda("encontrado");
+        notify.success("Persona Encontrada", res.message);
+      } else {
+        setPersonaId(null);
+        setEstadoBusqueda("disponible");
+        notify.info("Documento Libre", res.message);
+      }
+    } catch (error: any) {
+      setPersonaId(null);
+      setEstadoBusqueda(null);
+      const msg =
+        error.response?.data?.message || "No se pudo verificar la cédula.";
+      notify.error("Atención", msg);
+    } finally {
+      setBuscandoPersona(false);
+    }
+  };
+
+  const handleBuscarCedulaFamiliar = async (index: number) => {
+    const fam = familiares[index];
+    if (!fam.cedula || fam.cedula.trim().length < 6) {
+      notify.warning(
+        "Cédula Requerida",
+        "Ingresa al menos 6 dígitos para buscar la cédula del familiar.",
+      );
+      return;
+    }
+
+    try {
+      setBuscandoFamiliarIndex(index);
+      const res = await AtletaApiService.verificarCedula(
+        fam.cedula.trim(),
+        true,
+      );
+
+      if (res.existe && res.persona) {
+        const p = res.persona;
+        const tel = p.telefono ? String(p.telefono) : fam.telefono;
+
+        setFamiliares((prev) => {
+          const copy = [...prev];
+          copy[index] = {
+            ...copy[index],
+            personaId: p.id,
+            nacionalidad_id: p.nacionalidad_id || copy[index].nacionalidad_id,
+            nombre: p.nombre || copy[index].nombre,
+            apellido: p.apellido || copy[index].apellido,
+            prefijo_id: p.prefijo_id || copy[index].prefijo_id,
+            telefono: tel,
+            profesion_oficio:
+              p.profesion_oficio || copy[index].profesion_oficio,
+          };
+          return copy;
+        });
+
+        notify.success(
+          "Familiar Encontrado",
+          "Datos personales del familiar autocompletados.",
+        );
+      } else {
+        notify.info(
+          "Documento Libre",
+          "No hay registros con este documento. Ingresa los datos del familiar.",
+        );
+      }
+    } catch (error: any) {
+      const msg =
+        error.response?.data?.message ||
+        "No se pudo verificar la cédula del familiar.";
+      notify.error("Atención", msg);
+    } finally {
+      setBuscandoFamiliarIndex(null);
+    }
+  };
+
   const cargarCatalogosYDatos = async () => {
     try {
       setCargandoCatalogos(true);
@@ -109,37 +360,44 @@ export default function AtletaFormModal({
       setCatalogos(cat);
 
       if (atletaAEditar) {
+        let atl = atletaAEditar;
+        try {
+          atl = await AtletaApiService.obtener(atletaAEditar.id);
+        } catch (e) {
+          console.error("Error al obtener detalle completo para edición:", e);
+        }
+
+        setFotoExistente(atl.foto_perfil || null);
+        setFotoNueva(null);
+
         setNacionalidadId(
-          atletaAEditar.nacionalidad?.id ??
-            atletaAEditar.nacionalidad_id ??
+          atl.nacionalidad?.id ??
+            atl.nacionalidad_id ??
             cat?.nacionalidades?.[0]?.id ??
             1,
         );
-        setCedula(atletaAEditar.cedula ? String(atletaAEditar.cedula) : "");
-        setSinCedula(!atletaAEditar.cedula);
-        setNombre(atletaAEditar.nombre || "");
-        setApellido(atletaAEditar.apellido || "");
+        setCedula(atl.cedula ? String(atl.cedula) : "");
+        setSinCedula(!atl.cedula);
+        setNombre(atl.nombre || "");
+        setApellido(atl.apellido || "");
 
-        const rawFecha = String(atletaAEditar.fecha_nacimiento || "");
+        const rawFecha = String(atl.fecha_nacimiento || "");
         setFechaNacimiento(rawFecha ? rawFecha.split("T")[0] : "");
 
         setGeneroId(
-          atletaAEditar.genero?.id ??
-            atletaAEditar.genero_id ??
-            cat?.generos?.[0]?.id ??
-            1,
+          atl.genero?.id ?? atl.genero_id ?? cat?.generos?.[0]?.id ?? 1,
         );
         setComunidadId(
-          atletaAEditar.comunidad?.id ??
-            atletaAEditar.comunidad_id ??
+          atl.comunidad?.id ??
+            atl.comunidad_id ??
             cat?.comunidades?.[0]?.id ??
             null,
         );
-        setCorreo(atletaAEditar.correo || "");
-        setDireccion(atletaAEditar.direccion || "");
+        setCorreo(atl.correo || "");
+        setDireccion(atl.direccion || "");
 
         // Prefijo y teléfono
-        const telRaw = String(atletaAEditar.telefono_movil || "");
+        const telRaw = String(atl.telefono_movil || "");
         const telDigitos = telRaw.replace(/[^0-9]/g, "");
         if (telDigitos.length >= 10 && cat?.prefijos) {
           const cod = telDigitos.slice(0, 4);
@@ -152,10 +410,8 @@ export default function AtletaFormModal({
           setTelefonoNumero(telDigitos);
         }
 
-        // Disciplinas seguras
-        const discIds = (atletaAEditar.atleta?.disciplinas || []).map(
-          (d) => d.id,
-        );
+        // Disciplinas
+        const discIds = (atl.atleta?.disciplinas || []).map((d) => d.id);
         setDisciplinasSeleccionadas(
           discIds.length > 0
             ? discIds
@@ -163,10 +419,26 @@ export default function AtletaFormModal({
               ? [cat.disciplinas[0].id]
               : [],
         );
-        setObservaciones(atletaAEditar.atleta?.observaciones || "");
+        setObservaciones(atl.atleta?.observaciones || "");
+
+        // Academia
+        const acad = atl.atleta?.academia;
+        if (acad) {
+          setEstudiaActualmente(true);
+          setNivelAcademico(acad.nivel_academico || "bachillerato");
+          setInstitucionId(acad.institucion_id || null);
+          setGrado(acad.grado || "");
+          setTurno(acad.turno || "manana");
+        } else {
+          setEstudiaActualmente(false);
+          setNivelAcademico("bachillerato");
+          setInstitucionId(null);
+          setGrado("");
+          setTurno("manana");
+        }
 
         // Morfología
-        const morfo = atletaAEditar.atleta?.morfologico;
+        const morfo = atl.atleta?.morfologico;
         if (morfo) {
           setTipoSangre(morfo.tipo_sangre || "O+");
           setLateralidad(morfo.lateralidad || "Diestro");
@@ -179,14 +451,15 @@ export default function AtletaFormModal({
           setAlergiaTexto(morfo.especificacion_alergia || "");
         }
 
-        // Familiares seguros con sus teléfonos correspondientes
-        const reps = atletaAEditar.atleta?.representantes || [];
+        // Familiares
+        const reps = atl.atleta?.representantes || [];
         if (reps.length > 0) {
           setFamiliares(
             reps.map((r) => {
               const telRep = r.persona?.telefono;
               const primerTel = Array.isArray(telRep) ? telRep[0] : telRep;
               return {
+                personaId: r.persona?.id ?? null,
                 nacionalidad_id:
                   r.persona?.nacionalidad_id ??
                   cat?.nacionalidades?.[0]?.id ??
@@ -210,6 +483,9 @@ export default function AtletaFormModal({
         }
       } else {
         // Nuevo Atleta
+        setFotoExistente(null);
+        setFotoNueva(null);
+
         setNacionalidadId(cat?.nacionalidades?.[0]?.id || 1);
         setCedula("");
         setSinCedula(false);
@@ -222,10 +498,24 @@ export default function AtletaFormModal({
         setCorreo("");
         setComunidadId(cat?.comunidades?.[0]?.id || null);
         setDireccion("");
-        setDisciplinasSeleccionadas(
-          cat?.disciplinas?.[0] ? [cat.disciplinas[0].id] : [],
-        );
+
+        const disciplinaInicial = cat?.disciplina_entrenador_id
+          ? [cat.disciplina_entrenador_id]
+          : cat?.disciplinas?.[0]
+            ? [cat.disciplinas[0].id]
+            : [];
+
+        setDisciplinasSeleccionadas(disciplinaInicial);
         setObservaciones("");
+
+        // Academia nuevo
+        setEstudiaActualmente(true);
+        setNivelAcademico("bachillerato");
+        setInstitucionId(cat?.instituciones_educativas?.[0]?.id || null);
+        setGrado("");
+        setTurno("manana");
+
+        // Morfología
         setTipoSangre("O+");
         setLateralidad("Diestro");
         setTallaZapato("");
@@ -251,6 +541,7 @@ export default function AtletaFormModal({
   const crearFamiliarVacio = (
     cat?: CatalogosAtletaData | null,
   ): FamiliarFormItem => ({
+    personaId: null,
     nacionalidad_id: cat?.nacionalidades?.[0]?.id || 1,
     cedula: "",
     nombre: "",
@@ -325,7 +616,7 @@ export default function AtletaFormModal({
       if (!fechaNacimiento.trim() || fechaNacimiento.length < 10) {
         notify.warning(
           "Fecha Inválida",
-          "Indica la fecha de nacimiento en formato AAAA-MM-DD.",
+          "Indica la fecha de nacimiento del atleta.",
         );
         return false;
       }
@@ -341,12 +632,22 @@ export default function AtletaFormModal({
       }
     }
 
+    if (step === 3 && estudiaActualmente) {
+      if (!institucionId) {
+        notify.warning(
+          "Institución Requerida",
+          "Debes seleccionar la institución educativa donde estudia el atleta.",
+        );
+        return false;
+      }
+    }
+
     return true;
   };
 
   const handleSiguiente = () => {
     if (!validarPaso()) return;
-    if (step < 4) setStep(step + 1);
+    if (step < 5) setStep(step + 1);
   };
 
   const handleGuardar = async () => {
@@ -358,6 +659,7 @@ export default function AtletaFormModal({
       const telLimpio = telefonoNumero.replace(/[^0-9]/g, "");
 
       const payload: AtletaPayload = {
+        persona_id: personaId,
         nacionalidad_id: nacionalidadId,
         cedula: sinCedula ? null : cedula.trim() || null,
         nombre: nombre.trim(),
@@ -371,6 +673,15 @@ export default function AtletaFormModal({
         direccion: direccion.trim() || null,
         disciplinas_atleta: disciplinasSeleccionadas,
         observaciones: observaciones.trim() || null,
+
+        // Datos Académicos
+        omitir_academia: !estudiaActualmente,
+        nivel_academico: estudiaActualmente ? nivelAcademico : null,
+        institucion_id: estudiaActualmente ? institucionId : null,
+        grado: estudiaActualmente && grado.trim() ? grado.trim() : null,
+        turno: estudiaActualmente ? turno : null,
+
+        // Morfología y Salud
         tipo_sangre: tipoSangre || null,
         lateralidad: lateralidad || null,
         talla_zapato: tallaZapato.trim() || null,
@@ -387,6 +698,8 @@ export default function AtletaFormModal({
         .map((f) => {
           const fTelLimpio = f.telefono.replace(/[^0-9]/g, "");
           return {
+            personaId: f.personaId || null,
+            persona_id: f.personaId || null,
             nacionalidad_id: f.nacionalidad_id,
             cedula: f.cedula.trim() || null,
             nombre: f.nombre.trim(),
@@ -403,12 +716,68 @@ export default function AtletaFormModal({
         payload.representantes_atleta = repsValidos;
       }
 
-      if (atletaAEditar) {
-        await AtletaApiService.actualizar(atletaAEditar.id, payload);
-        notify.success("¡Actualizado!", "Expediente de atleta actualizado.");
+      if (fotoNueva) {
+        const fd = new FormData();
+        if (atletaAEditar) {
+          fd.append("_method", "PUT");
+        }
+
+        Object.entries(payload).forEach(([k, v]) => {
+          if (v === null || v === undefined) return;
+          if (k === "disciplinas_atleta" && Array.isArray(v)) {
+            v.forEach((dId, idx) =>
+              fd.append(`disciplinas_atleta[${idx}]`, String(dId)),
+            );
+            return;
+          }
+          if (k === "representantes_atleta" && Array.isArray(v)) {
+            v.forEach((rep, idx) => {
+              Object.entries(rep).forEach(([rK, rV]) => {
+                if (rV !== null && rV !== undefined) {
+                  fd.append(
+                    `representantes_atleta[${idx}][${rK}]`,
+                    typeof rV === "boolean" ? (rV ? "1" : "0") : String(rV),
+                  );
+                }
+              });
+            });
+            return;
+          }
+          if (typeof v === "boolean") {
+            fd.append(k, v ? "1" : "0");
+            return;
+          }
+          fd.append(k, String(v));
+        });
+
+        fd.append("foto_perfil", {
+          uri: fotoNueva.uri,
+          name: fotoNueva.name || `foto_${Date.now()}.jpg`,
+          type: fotoNueva.type || "image/jpeg",
+        } as any);
+
+        const url = atletaAEditar
+          ? `/personas/atletas/${atletaAEditar.id}`
+          : "/personas/atletas";
+
+        await api.post(url, fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+
+        notify.success(
+          "¡Guardado!",
+          atletaAEditar
+            ? "Expediente de atleta actualizado."
+            : "Atleta registrado exitosamente.",
+        );
       } else {
-        await AtletaApiService.crear(payload);
-        notify.success("¡Registrado!", "Atleta registrado exitosamente.");
+        if (atletaAEditar) {
+          await AtletaApiService.actualizar(atletaAEditar.id, payload);
+          notify.success("¡Actualizado!", "Expediente de atleta actualizado.");
+        } else {
+          await AtletaApiService.crear(payload);
+          notify.success("¡Registrado!", "Atleta registrado exitosamente.");
+        }
       }
 
       onSuccess();
@@ -427,6 +796,18 @@ export default function AtletaFormModal({
     String(c?.comunidad || "")
       .toLowerCase()
       .includes(String(filtroComunidad || "").toLowerCase()),
+  );
+
+  const institucionesFiltradas = (
+    catalogos?.instituciones_educativas || []
+  ).filter((i) =>
+    String(i?.nombre_escuela || "")
+      .toLowerCase()
+      .includes(String(filtroInstitucion || "").toLowerCase()),
+  );
+
+  const institucionSeleccionadaObj = catalogos?.instituciones_educativas?.find(
+    (i) => i.id === institucionId,
   );
 
   if (!visible) return null;
@@ -452,14 +833,16 @@ export default function AtletaFormModal({
                 {atletaAEditar ? "Editar Expediente" : "Nuevo Atleta"}
               </Text>
               <Text style={[styles.subtitle, { color: colors.subtext }]}>
-                Paso {step} de 4 •{" "}
+                Paso {step} de 5 •{" "}
                 {step === 1
                   ? "Personales"
                   : step === 2
                     ? "Deportivos"
                     : step === 3
-                      ? "Morfología y Salud"
-                      : "Familiares"}
+                      ? "Información Académica"
+                      : step === 4
+                        ? "Morfología y Salud"
+                        : "Familiares"}
               </Text>
             </View>
             <TouchableOpacity
@@ -482,7 +865,7 @@ export default function AtletaFormModal({
             <>
               {/* BARRA DE PROGRESO */}
               <View style={styles.stepperRow}>
-                {[1, 2, 3, 4].map((i) => (
+                {[1, 2, 3, 4, 5].map((i) => (
                   <View
                     key={i}
                     style={[
@@ -504,14 +887,115 @@ export default function AtletaFormModal({
                 {/* ================= PASO 1: PERSONALES ================= */}
                 {step === 1 && (
                   <View style={styles.stepBox}>
-                    {/* NACIONALIDAD Y CÉDULA */}
+                    {/* FOTO DE PERFIL */}
+                    <View
+                      style={[
+                        styles.fotoContainer,
+                        { borderBottomColor: colors.border },
+                      ]}
+                    >
+                      <View style={styles.fotoPreviewWrapper}>
+                        {fotoNueva ? (
+                          <Image
+                            source={{ uri: fotoNueva.uri }}
+                            style={[
+                              styles.fotoPreview,
+                              { borderColor: colors.primary },
+                            ]}
+                          />
+                        ) : fotoExistente ? (
+                          <Image
+                            source={{ uri: getFotoUrl(fotoExistente)! }}
+                            style={[
+                              styles.fotoPreview,
+                              { borderColor: colors.primary },
+                            ]}
+                          />
+                        ) : (
+                          <View
+                            style={[
+                              styles.fotoPlaceholder,
+                              {
+                                backgroundColor: colors.inputBg,
+                                borderColor: colors.border,
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              name="person-outline"
+                              size={32}
+                              color={colors.subtext}
+                            />
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.fotoActionsCol}>
+                        <Text style={[styles.label, { color: colors.text }]}>
+                          Foto de Perfil (Opcional)
+                        </Text>
+                        <View style={styles.fotoButtonsRow}>
+                          <TouchableOpacity
+                            style={[
+                              styles.fotoBtn,
+                              { backgroundColor: colors.primary },
+                            ]}
+                            onPress={handleSeleccionarFoto}
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons
+                              name="camera-outline"
+                              size={15}
+                              color="#ffffff"
+                            />
+                            <Text style={styles.fotoBtnText}>
+                              {fotoNueva || fotoExistente
+                                ? "Cambiar"
+                                : "Subir Foto"}
+                            </Text>
+                          </TouchableOpacity>
+
+                          {(fotoNueva || fotoExistente) && (
+                            <TouchableOpacity
+                              style={[
+                                styles.fotoQuitarBtn,
+                                {
+                                  backgroundColor: isDark
+                                    ? "#450a0a"
+                                    : "#fef2f2",
+                                },
+                              ]}
+                              onPress={handleQuitarFoto}
+                              activeOpacity={0.8}
+                            >
+                              <Ionicons
+                                name="trash-outline"
+                                size={15}
+                                color="#dc2626"
+                              />
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                        <Text
+                          style={[styles.fotoHint, { color: colors.subtext }]}
+                        >
+                          PNG, JPG o JPEG (Máx. 2MB)
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* DOCUMENTO DE IDENTIDAD */}
                     <View style={styles.inputGroup}>
                       <View style={styles.rowBetween}>
                         <Text style={[styles.label, { color: colors.text }]}>
                           Documento de Identidad *
                         </Text>
                         <TouchableOpacity
-                          onPress={() => setSinCedula(!sinCedula)}
+                          onPress={() => {
+                            setSinCedula(!sinCedula);
+                            setPersonaId(null);
+                            setEstadoBusqueda(null);
+                          }}
                           style={styles.sinCedulaToggle}
                         >
                           <Ionicons
@@ -535,69 +1019,157 @@ export default function AtletaFormModal({
                       </View>
 
                       {!sinCedula ? (
-                        <View style={styles.cedulaComposite}>
-                          <View
-                            style={[
-                              styles.nacionalidadPills,
-                              {
-                                backgroundColor: colors.inputBg,
-                                borderColor: colors.border,
-                              },
-                            ]}
-                          >
-                            {(catalogos?.nacionalidades || []).map((nac) => {
-                              const letra = nac.descripcion
-                                ? nac.descripcion.charAt(0).toUpperCase()
-                                : nac.nombre_nacionalidad
-                                    .charAt(0)
-                                    .toUpperCase();
-                              return (
-                                <TouchableOpacity
-                                  key={nac.id}
-                                  style={[
-                                    styles.nacBtn,
-                                    nacionalidadId === nac.id && {
-                                      backgroundColor: colors.primary,
-                                    },
-                                  ]}
-                                  onPress={() => setNacionalidadId(nac.id)}
-                                >
-                                  <Text
+                        <>
+                          <View style={styles.cedulaComposite}>
+                            {/* Pills V / E */}
+                            <View
+                              style={[
+                                styles.nacionalidadPills,
+                                {
+                                  backgroundColor: colors.inputBg,
+                                  borderColor: colors.border,
+                                },
+                              ]}
+                            >
+                              {(catalogos?.nacionalidades || []).map((nac) => {
+                                const letra = nac.descripcion
+                                  ? nac.descripcion.charAt(0).toUpperCase()
+                                  : nac.nombre_nacionalidad
+                                      .charAt(0)
+                                      .toUpperCase();
+                                return (
+                                  <TouchableOpacity
+                                    key={nac.id}
                                     style={[
-                                      styles.nacBtnText,
-                                      {
-                                        color:
-                                          nacionalidadId === nac.id
-                                            ? "#ffffff"
-                                            : colors.text,
+                                      styles.nacBtn,
+                                      nacionalidadId === nac.id && {
+                                        backgroundColor: colors.primary,
                                       },
                                     ]}
+                                    onPress={() => setNacionalidadId(nac.id)}
                                   >
-                                    {letra}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
+                                    <Text
+                                      style={[
+                                        styles.nacBtnText,
+                                        {
+                                          color:
+                                            nacionalidadId === nac.id
+                                              ? "#ffffff"
+                                              : colors.text,
+                                        },
+                                      ]}
+                                    >
+                                      {letra}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+
+                            {/* Campo Cédula */}
+                            <TextInput
+                              style={[
+                                styles.input,
+                                {
+                                  flex: 1,
+                                  backgroundColor: colors.inputBg,
+                                  borderColor: colors.border,
+                                  color: colors.text,
+                                },
+                              ]}
+                              placeholder="Ej. 30123456"
+                              placeholderTextColor={colors.subtext}
+                              keyboardType="numeric"
+                              maxLength={11}
+                              value={cedula}
+                              onChangeText={(val) => {
+                                setCedula(val);
+                                if (estadoBusqueda) setEstadoBusqueda(null);
+                                if (personaId) setPersonaId(null);
+                              }}
+                              onSubmitEditing={handleBuscarCedula}
+                            />
+
+                            {/* Botón Buscar */}
+                            <TouchableOpacity
+                              style={[
+                                styles.buscarCedulaBtn,
+                                { backgroundColor: colors.primary },
+                              ]}
+                              onPress={handleBuscarCedula}
+                              disabled={buscandoPersona}
+                            >
+                              {buscandoPersona ? (
+                                <ActivityIndicator
+                                  size="small"
+                                  color="#ffffff"
+                                />
+                              ) : (
+                                <Ionicons
+                                  name="search"
+                                  size={18}
+                                  color="#ffffff"
+                                />
+                              )}
+                            </TouchableOpacity>
                           </View>
 
-                          <TextInput
-                            style={[
-                              styles.input,
-                              {
-                                flex: 1,
-                                backgroundColor: colors.inputBg,
-                                borderColor: colors.border,
-                                color: colors.text,
-                              },
-                            ]}
-                            placeholder="Ej. 30123456"
-                            placeholderTextColor={colors.subtext}
-                            keyboardType="numeric"
-                            maxLength={11}
-                            value={cedula}
-                            onChangeText={setCedula}
-                          />
-                        </View>
+                          {/* BANNERS INFORMATIVOS DE ESTADO */}
+                          {estadoBusqueda === "encontrado" && (
+                            <View
+                              style={[
+                                styles.badgeResultado,
+                                {
+                                  backgroundColor: isDark
+                                    ? "#064e3b"
+                                    : "#ecfdf5",
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={16}
+                                color="#10b981"
+                              />
+                              <Text
+                                style={[
+                                  styles.badgeResultadoText,
+                                  { color: "#10b981" },
+                                ]}
+                              >
+                                Persona encontrada. Datos personales
+                                autocompletados.
+                              </Text>
+                            </View>
+                          )}
+
+                          {estadoBusqueda === "disponible" && (
+                            <View
+                              style={[
+                                styles.badgeResultado,
+                                {
+                                  backgroundColor: isDark
+                                    ? "#1e3a5f"
+                                    : "#eff6ff",
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="information-circle"
+                                size={16}
+                                color="#3b82f6"
+                              />
+                              <Text
+                                style={[
+                                  styles.badgeResultadoText,
+                                  { color: "#3b82f6" },
+                                ]}
+                              >
+                                Documento disponible para nuevo expediente.
+                              </Text>
+                            </View>
+                          )}
+                        </>
                       ) : (
                         <View
                           style={[
@@ -623,7 +1195,6 @@ export default function AtletaFormModal({
                       )}
                     </View>
 
-                    {/* NOMBRES Y APELLIDOS */}
                     <View style={styles.row2}>
                       <View style={{ flex: 1, gap: 5 }}>
                         <Text style={[styles.label, { color: colors.text }]}>
@@ -666,26 +1237,59 @@ export default function AtletaFormModal({
                       </View>
                     </View>
 
-                    {/* FECHA NACIMIENTO Y GÉNERO */}
+                    {/* FECHA DE NACIMIENTO INTERACTIVA */}
                     <View style={styles.row2}>
                       <View style={{ flex: 1, gap: 5 }}>
                         <Text style={[styles.label, { color: colors.text }]}>
-                          Nacimiento * (AAAA-MM-DD)
+                          Nacimiento *
                         </Text>
-                        <TextInput
+                        <TouchableOpacity
                           style={[
-                            styles.input,
+                            styles.selectorBtn,
                             {
                               backgroundColor: colors.inputBg,
                               borderColor: colors.border,
-                              color: colors.text,
                             },
                           ]}
-                          placeholder="2010-06-25"
-                          placeholderTextColor={colors.subtext}
-                          value={fechaNacimiento}
-                          onChangeText={setFechaNacimiento}
-                        />
+                          onPress={abrirModalFecha}
+                          activeOpacity={0.7}
+                        >
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 6,
+                              flex: 1,
+                            }}
+                          >
+                            <Ionicons
+                              name="calendar-outline"
+                              size={16}
+                              color={colors.primary}
+                            />
+                            <Text
+                              style={[
+                                styles.selectorBtnText,
+                                {
+                                  color: fechaNacimiento
+                                    ? colors.text
+                                    : colors.subtext,
+                                  fontWeight: fechaNacimiento
+                                    ? "600"
+                                    : "normal",
+                                },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {formatearFechaVista(fechaNacimiento)}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name="chevron-down"
+                            size={15}
+                            color={colors.subtext}
+                          />
+                        </TouchableOpacity>
                       </View>
 
                       <View style={{ flex: 1, gap: 5 }}>
@@ -723,7 +1327,7 @@ export default function AtletaFormModal({
                                   },
                                 ]}
                               >
-                                {gen.nombre_genero.slice(0, 4)}
+                                {gen.nombre_genero.slice(0, 4).toUpperCase()}
                               </Text>
                             </TouchableOpacity>
                           ))}
@@ -731,7 +1335,6 @@ export default function AtletaFormModal({
                       </View>
                     </View>
 
-                    {/* TELÉFONO CON PREFIJO */}
                     <View style={styles.inputGroup}>
                       <Text style={[styles.label, { color: colors.text }]}>
                         Teléfono de Contacto
@@ -793,7 +1396,6 @@ export default function AtletaFormModal({
                       </View>
                     </View>
 
-                    {/* COMUNIDAD */}
                     <View style={styles.inputGroup}>
                       <Text style={[styles.label, { color: colors.text }]}>
                         Comunidad o Sector (Municipio Bruzual)
@@ -829,7 +1431,6 @@ export default function AtletaFormModal({
                       </TouchableOpacity>
                     </View>
 
-                    {/* DIRECCIÓN */}
                     <View style={styles.inputGroup}>
                       <Text style={[styles.label, { color: colors.text }]}>
                         Dirección Específica
@@ -885,7 +1486,6 @@ export default function AtletaFormModal({
                         </TouchableOpacity>
                       </View>
 
-                      {/* ETIQUETAS SELECCIONADAS */}
                       <View
                         style={[
                           styles.tagsWrapper,
@@ -953,7 +1553,6 @@ export default function AtletaFormModal({
                         )}
                       </View>
 
-                      {/* PICKER DESPLEGABLE */}
                       {disciplinaPickerVisible && (
                         <View
                           style={[
@@ -1027,7 +1626,6 @@ export default function AtletaFormModal({
                       )}
                     </View>
 
-                    {/* OBSERVACIONES */}
                     <View style={styles.inputGroup}>
                       <Text style={[styles.label, { color: colors.text }]}>
                         Observaciones Técnicas
@@ -1052,8 +1650,232 @@ export default function AtletaFormModal({
                   </View>
                 )}
 
-                {/* ================= PASO 3: MORFOLOGÍA Y SALUD ================= */}
+                {/* ================= PASO 3: INFORMACIÓN ACADÉMICA ================= */}
                 {step === 3 && (
+                  <View style={styles.stepBox}>
+                    <View
+                      style={[
+                        styles.alergiaBox,
+                        {
+                          backgroundColor: colors.inputBg,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text
+                            style={[
+                              styles.label,
+                              { color: colors.text, marginBottom: 2 },
+                            ]}
+                          >
+                            ¿El atleta se encuentra estudiando?
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              color: colors.subtext,
+                            }}
+                          >
+                            Activa esta casilla para registrar su colegio y
+                            grado.
+                          </Text>
+                        </View>
+                        <Switch
+                          value={estudiaActualmente}
+                          onValueChange={setEstudiaActualmente}
+                          thumbColor={
+                            estudiaActualmente ? colors.primary : "#ccc"
+                          }
+                        />
+                      </View>
+                    </View>
+
+                    {estudiaActualmente ? (
+                      <>
+                        <View style={styles.inputGroup}>
+                          <Text style={[styles.label, { color: colors.text }]}>
+                            Nivel Académico *
+                          </Text>
+                          <View
+                            style={[
+                              styles.segmentedRow,
+                              {
+                                backgroundColor: colors.inputBg,
+                                borderColor: colors.border,
+                              },
+                            ]}
+                          >
+                            {NIVELES_ACADEMICOS.map((n) => (
+                              <TouchableOpacity
+                                key={n.key}
+                                style={[
+                                  styles.segmentedBtn,
+                                  nivelAcademico === n.key && {
+                                    backgroundColor: colors.primary,
+                                  },
+                                ]}
+                                onPress={() => setNivelAcademico(n.key)}
+                              >
+                                <Text
+                                  style={[
+                                    styles.segmentedBtnText,
+                                    {
+                                      color:
+                                        nivelAcademico === n.key
+                                          ? "#ffffff"
+                                          : colors.text,
+                                    },
+                                  ]}
+                                >
+                                  {n.label}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </View>
+
+                        <View style={styles.inputGroup}>
+                          <Text style={[styles.label, { color: colors.text }]}>
+                            Institución Educativa (Bruzual) *
+                          </Text>
+                          <TouchableOpacity
+                            style={[
+                              styles.selectorBtn,
+                              {
+                                backgroundColor: colors.inputBg,
+                                borderColor: colors.border,
+                              },
+                            ]}
+                            onPress={() => {
+                              setFiltroInstitucion("");
+                              setModalInstitucionVisible(true);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.selectorBtnText,
+                                {
+                                  color: institucionSeleccionadaObj
+                                    ? colors.text
+                                    : colors.subtext,
+                                  fontWeight: institucionSeleccionadaObj
+                                    ? "600"
+                                    : "normal",
+                                },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {institucionSeleccionadaObj
+                                ? institucionSeleccionadaObj.nombre_escuela
+                                : "Seleccionar Institución Educativa..."}
+                            </Text>
+                            <Ionicons
+                              name="chevron-down"
+                              size={16}
+                              color={colors.subtext}
+                            />
+                          </TouchableOpacity>
+                        </View>
+
+                        <View style={styles.row2}>
+                          <View style={{ flex: 1, gap: 5 }}>
+                            <Text
+                              style={[styles.label, { color: colors.text }]}
+                            >
+                              Grado / Año
+                            </Text>
+                            <TextInput
+                              style={[
+                                styles.input,
+                                {
+                                  backgroundColor: colors.inputBg,
+                                  borderColor: colors.border,
+                                  color: colors.text,
+                                },
+                              ]}
+                              placeholder="Ej. 3er Año / 5to Grado"
+                              placeholderTextColor={colors.subtext}
+                              value={grado}
+                              onChangeText={setGrado}
+                            />
+                          </View>
+
+                          <View style={{ flex: 1, gap: 5 }}>
+                            <Text
+                              style={[styles.label, { color: colors.text }]}
+                            >
+                              Turno
+                            </Text>
+                            <View
+                              style={[
+                                styles.segmentedRow,
+                                {
+                                  backgroundColor: colors.inputBg,
+                                  borderColor: colors.border,
+                                },
+                              ]}
+                            >
+                              {TURNOS.map((t) => (
+                                <TouchableOpacity
+                                  key={t.key}
+                                  style={[
+                                    styles.segmentedBtn,
+                                    turno === t.key && {
+                                      backgroundColor: colors.primary,
+                                    },
+                                  ]}
+                                  onPress={() => setTurno(t.key)}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.segmentedBtnText,
+                                      {
+                                        fontSize: 10,
+                                        color:
+                                          turno === t.key
+                                            ? "#ffffff"
+                                            : colors.text,
+                                      },
+                                    ]}
+                                  >
+                                    {t.label.slice(0, 4)}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          </View>
+                        </View>
+                      </>
+                    ) : (
+                      <View
+                        style={[
+                          styles.infoBanner,
+                          { backgroundColor: colors.inputBg, marginTop: 10 },
+                        ]}
+                      >
+                        <Ionicons
+                          name="information-circle-outline"
+                          size={18}
+                          color={colors.subtext}
+                        />
+                        <Text
+                          style={[
+                            styles.infoBannerText,
+                            { color: colors.subtext },
+                          ]}
+                        >
+                          Se omitirá la información académica en el expediente
+                          de este atleta.
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {/* ================= PASO 4: MORFOLOGÍA Y SALUD ================= */}
+                {step === 4 && (
                   <View style={styles.stepBox}>
                     <View style={styles.row2}>
                       <View style={{ flex: 1, gap: 5 }}>
@@ -1203,7 +2025,6 @@ export default function AtletaFormModal({
                       </View>
                     </View>
 
-                    {/* ALERGIA MÉDICA */}
                     <View
                       style={[
                         styles.alergiaBox,
@@ -1250,8 +2071,8 @@ export default function AtletaFormModal({
                   </View>
                 )}
 
-                {/* ================= PASO 4: FAMILIARES ================= */}
-                {step === 4 && (
+                {/* ================= PASO 5: FAMILIARES ================= */}
+                {step === 5 && (
                   <View style={styles.stepBox}>
                     <View style={styles.rowBetween}>
                       <Text style={[styles.label, { color: colors.text }]}>
@@ -1314,7 +2135,7 @@ export default function AtletaFormModal({
                           )}
                         </View>
 
-                        {/* NACIONALIDAD Y CÉDULA */}
+                        {/* CÉDULA Y BÚSQUEDA */}
                         <View style={styles.cedulaComposite}>
                           <View
                             style={[
@@ -1380,13 +2201,51 @@ export default function AtletaFormModal({
                             placeholderTextColor={colors.subtext}
                             keyboardType="numeric"
                             value={fam.cedula}
-                            onChangeText={(t) =>
-                              actualizarFamiliar(idx, "cedula", t)
+                            onChangeText={(t) => {
+                              actualizarFamiliar(idx, "cedula", t);
+                              if (fam.personaId) {
+                                actualizarFamiliar(idx, "personaId", null);
+                              }
+                            }}
+                            onSubmitEditing={() =>
+                              handleBuscarCedulaFamiliar(idx)
                             }
                           />
+
+                          <TouchableOpacity
+                            style={[
+                              styles.buscarCedulaBtn,
+                              { backgroundColor: colors.primary },
+                            ]}
+                            onPress={() => handleBuscarCedulaFamiliar(idx)}
+                            disabled={buscandoFamiliarIndex === idx}
+                          >
+                            {buscandoFamiliarIndex === idx ? (
+                              <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                              <Ionicons
+                                name="search"
+                                size={17}
+                                color="#ffffff"
+                              />
+                            )}
+                          </TouchableOpacity>
                         </View>
 
-                        {/* NOMBRES Y APELLIDOS */}
+                        {/* Indicador de persona ya vinculada */}
+                        {fam.personaId && (
+                          <View style={styles.badgeFamiliarVinculado}>
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={14}
+                              color="#10b981"
+                            />
+                            <Text style={styles.badgeFamiliarVinculadoText}>
+                              Persona vinculada del sistema
+                            </Text>
+                          </View>
+                        )}
+
                         <View style={styles.row2}>
                           <TextInput
                             style={[
@@ -1424,7 +2283,6 @@ export default function AtletaFormModal({
                           />
                         </View>
 
-                        {/* PARENTESCO */}
                         <View style={styles.inputGroup}>
                           <Text
                             style={[
@@ -1474,7 +2332,34 @@ export default function AtletaFormModal({
                           </ScrollView>
                         </View>
 
-                        {/* PREFIJOS Y TELÉFONO SCROLLABLE */}
+                        {/* PROFESIÓN U OFICIO */}
+                        <View style={styles.inputGroup}>
+                          <Text
+                            style={[
+                              styles.labelSmall,
+                              { color: colors.subtext },
+                            ]}
+                          >
+                            Profesión u Oficio (Opcional)
+                          </Text>
+                          <TextInput
+                            style={[
+                              styles.input,
+                              {
+                                backgroundColor: colors.card,
+                                borderColor: colors.border,
+                                color: colors.text,
+                              },
+                            ]}
+                            placeholder="Ej. Comerciante, Docente, Técnico..."
+                            placeholderTextColor={colors.subtext}
+                            value={fam.profesion_oficio || ""}
+                            onChangeText={(t) =>
+                              actualizarFamiliar(idx, "profesion_oficio", t)
+                            }
+                          />
+                        </View>
+
                         <View style={styles.inputGroup}>
                           <Text
                             style={[
@@ -1549,7 +2434,6 @@ export default function AtletaFormModal({
                           </View>
                         </View>
 
-                        {/* REPRESENTANTE LEGAL */}
                         <View style={styles.rowBetween}>
                           <Text
                             style={[styles.labelSmall, { color: colors.text }]}
@@ -1600,7 +2484,7 @@ export default function AtletaFormModal({
                   <View />
                 )}
 
-                {step < 4 ? (
+                {step < 5 ? (
                   <TouchableOpacity
                     style={[
                       styles.nextBtn,
@@ -1735,6 +2619,285 @@ export default function AtletaFormModal({
           </View>
         </View>
       </Modal>
+
+      {/* MODAL PICKER INSTITUCIONES EDUCATIVAS */}
+      <Modal
+        visible={modalInstitucionVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalInstitucionVisible(false)}
+      >
+        <View style={styles.comunidadModalOverlay}>
+          <View
+            style={[
+              styles.comunidadModalCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.comunidadModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.title, { color: colors.text }]}>
+                  Instituciones Educativas
+                </Text>
+                <Text style={{ fontSize: 11, color: colors.subtext }}>
+                  Planteles del municipio Bruzual
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setModalInstitucionVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={colors.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.inputBg,
+                  borderColor: colors.border,
+                  color: colors.text,
+                  marginBottom: 10,
+                },
+              ]}
+              placeholder="Buscar escuela, liceo o colegio..."
+              placeholderTextColor={colors.subtext}
+              value={filtroInstitucion}
+              onChangeText={setFiltroInstitucion}
+            />
+
+            <ScrollView style={{ maxHeight: 280 }}>
+              {institucionesFiltradas.length === 0 ? (
+                <View style={{ padding: 20, alignItems: "center" }}>
+                  <Text style={{ color: colors.subtext, fontSize: 12 }}>
+                    No se encontraron instituciones educativas.
+                  </Text>
+                </View>
+              ) : (
+                institucionesFiltradas.map((inst) => (
+                  <TouchableOpacity
+                    key={inst.id}
+                    style={[
+                      styles.comunidadItem,
+                      { borderBottomColor: colors.border },
+                      institucionId === inst.id && {
+                        backgroundColor: colors.primarySoft,
+                      },
+                    ]}
+                    onPress={() => {
+                      setInstitucionId(inst.id);
+                      setModalInstitucionVisible(false);
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text
+                        style={[
+                          styles.comunidadItemText,
+                          {
+                            color:
+                              institucionId === inst.id
+                                ? colors.primary
+                                : colors.text,
+                            fontWeight:
+                              institucionId === inst.id ? "700" : "500",
+                          },
+                        ]}
+                      >
+                        {inst.nombre_escuela}
+                      </Text>
+                    </View>
+                    {institucionId === inst.id && (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.primary}
+                      />
+                    )}
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL SELECTOR DE FECHA DE NACIMIENTO */}
+      <Modal
+        visible={modalFechaVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalFechaVisible(false)}
+      >
+        <View style={styles.comunidadModalOverlay}>
+          <View
+            style={[
+              styles.datePickerCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.datePickerHeader}>
+              <View>
+                <Text style={[styles.title, { color: colors.text }]}>
+                  Fecha de Nacimiento
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    color: colors.subtext,
+                    marginTop: 2,
+                  }}
+                >
+                  {tempDia} de {MESES[tempMes - 1]}, {tempAnio} (
+                  {new Date().getFullYear() - tempAnio} años aprox.)
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setModalFechaVisible(false)}
+                style={{ padding: 4 }}
+              >
+                <Ionicons name="close" size={20} color={colors.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.pickerColumnsRow}>
+              {/* COLUMNA DÍA */}
+              <View style={styles.pickerCol}>
+                <Text
+                  style={[styles.pickerColLabel, { color: colors.subtext }]}
+                >
+                  Día
+                </Text>
+                <ScrollView
+                  style={styles.pickerScroll}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {DIAS.map((d) => (
+                    <TouchableOpacity
+                      key={d}
+                      style={[
+                        styles.pickerOptionItem,
+                        tempDia === d && { backgroundColor: colors.primary },
+                      ]}
+                      onPress={() => setTempDia(d)}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerOptionText,
+                          { color: tempDia === d ? "#ffffff" : colors.text },
+                          tempDia === d && { fontWeight: "bold" },
+                        ]}
+                      >
+                        {d}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              {/* COLUMNA MES */}
+              <View style={[styles.pickerCol, { flex: 1.5 }]}>
+                <Text
+                  style={[styles.pickerColLabel, { color: colors.subtext }]}
+                >
+                  Mes
+                </Text>
+                <ScrollView
+                  style={styles.pickerScroll}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {MESES.map((m, idx) => {
+                    const mesNum = idx + 1;
+                    const isSelected = tempMes === mesNum;
+                    return (
+                      <TouchableOpacity
+                        key={m}
+                        style={[
+                          styles.pickerOptionItem,
+                          isSelected && { backgroundColor: colors.primary },
+                        ]}
+                        onPress={() => setTempMes(mesNum)}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            { color: isSelected ? "#ffffff" : colors.text },
+                            isSelected && { fontWeight: "bold" },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {m}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              {/* COLUMNA AÑO */}
+              <View style={[styles.pickerCol, { flex: 1.2 }]}>
+                <Text
+                  style={[styles.pickerColLabel, { color: colors.subtext }]}
+                >
+                  Año
+                </Text>
+                <ScrollView
+                  style={styles.pickerScroll}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {ANIOS.map((a) => (
+                    <TouchableOpacity
+                      key={a}
+                      style={[
+                        styles.pickerOptionItem,
+                        tempAnio === a && { backgroundColor: colors.primary },
+                      ]}
+                      onPress={() => setTempAnio(a)}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerOptionText,
+                          { color: tempAnio === a ? "#ffffff" : colors.text },
+                          tempAnio === a && { fontWeight: "bold" },
+                        ]}
+                      >
+                        {a}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+
+            <View style={styles.datePickerActions}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => setModalFechaVisible(false)}
+              >
+                <Text style={[styles.cancelBtnText, { color: colors.text }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.confirmDateBtn,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={confirmarFecha}
+              >
+                <Ionicons name="checkmark" size={17} color="#ffffff" />
+                <Text style={styles.confirmDateBtnText}>Aplicar Fecha</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }
@@ -1779,6 +2942,66 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: 18, paddingBottom: 25 },
   stepBox: { gap: 12 },
+  fotoContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    marginBottom: 4,
+  },
+  fotoPreviewWrapper: {
+    position: "relative",
+  },
+  fotoPreview: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2,
+  },
+  fotoPlaceholder: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fotoActionsCol: {
+    flex: 1,
+    gap: 3,
+  },
+  fotoButtonsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  fotoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  fotoBtnText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+  fotoQuitarBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fotoHint: {
+    fontSize: 11,
+    marginTop: 2,
+  },
   inputGroup: { gap: 5 },
   label: { fontSize: 12, fontWeight: "700" },
   labelSmall: { fontSize: 11, fontWeight: "600" },
@@ -1924,6 +3147,21 @@ const styles = StyleSheet.create({
   },
   familiarIndexTitle: { fontSize: 12.5, fontWeight: "bold" },
   trashBtn: { padding: 4 },
+  badgeFamiliarVinculado: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    alignSelf: "flex-start",
+  },
+  badgeFamiliarVinculadoText: {
+    fontSize: 11,
+    color: "#10b981",
+    fontWeight: "600",
+  },
   footer: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1988,4 +3226,105 @@ const styles = StyleSheet.create({
   },
   comunidadItemText: { fontSize: 13, fontWeight: "500" },
   comunidadItemSub: { fontSize: 11, marginTop: 2 },
+  buscarCedulaBtn: {
+    height: 42,
+    width: 42,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeResultado: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  badgeResultadoText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    flex: 1,
+  },
+  datePickerCard: {
+    width: "100%",
+    maxWidth: 350,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    maxHeight: 420,
+  },
+  datePickerHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(150, 150, 150, 0.2)",
+  },
+  pickerColumnsRow: {
+    flexDirection: "row",
+    gap: 8,
+    height: 220,
+  },
+  pickerCol: {
+    flex: 1,
+    alignItems: "center",
+  },
+  pickerColLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    marginBottom: 6,
+  },
+  pickerScroll: {
+    width: "100%",
+  },
+  pickerOptionItem: {
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: 2,
+  },
+  pickerOptionText: {
+    fontSize: 13,
+  },
+  datePickerActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(150, 150, 150, 0.2)",
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  confirmDateBtn: {
+    flex: 1.4,
+    paddingVertical: 10,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  confirmDateBtnText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
 });
