@@ -20,7 +20,10 @@ import { useTheme } from "@/context/ThemeContext";
 import { api } from "@/services/api";
 import { AtletaApiService, AtletaItem } from "@/services/atleta.service";
 import { AnuncioApiService, AnuncioItem } from "@/services/anuncio.service";
+import { PerfilService } from "@/services/perfil.service";
+import { AgendaService, Actividad } from "@/services/agenda.service";
 import AtletaFormModal from "@/components/entrenador/atletas/AtletaFormModal";
+import TomarAsistenciaModal from "@/components/entrenador/agenda/TomarAsistenciaModal";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CARD_WIDTH = SCREEN_WIDTH - 36;
@@ -28,13 +31,16 @@ const HERO_HEIGHT = 330;
 
 export default function EntrenadorDashboard() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const [nombre, setNombre] = useState("Entrenador");
   const [apellido, setApellido] = useState("");
+  const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
+  const [disciplina, setDisciplina] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Anuncios
   const [anuncios, setAnuncios] = useState<AnuncioItem[]>([]);
   const [anuncioActivo, setAnuncioActivo] = useState(0);
   const [imagenesFallidas, setImagenesFallidas] = useState<
@@ -44,14 +50,17 @@ export default function EntrenadorDashboard() {
   const scrollRef = useRef<ScrollView>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Atletas y Agenda
   const [atletasRecientes, setAtletasRecientes] = useState<AtletaItem[]>([]);
+  const [totalAtletas, setTotalAtletas] = useState(0);
   const [modalAtletaVisible, setModalAtletaVisible] = useState(false);
-  const [metricas, setMetricas] = useState({
-    totalAtletas: 0,
-    evaluacionesMes: 12,
-    alertasFisicas: 2,
-    sesionesHoy: 1,
-  });
+
+  // Evento activo o próximo
+  const [eventoAgenda, setEventoAgenda] = useState<{
+    actividad: Actividad;
+    estado: "activo" | "proximo";
+  } | null>(null);
+  const [modalAsistenciaVisible, setModalAsistenciaVisible] = useState(false);
 
   const resolverUrlImagen = (anuncio: AnuncioItem): string | null => {
     const raw = anuncio.imagen_url || anuncio.ruta_imagen;
@@ -86,27 +95,110 @@ export default function EntrenadorDashboard() {
       : `/storage/${cleanPath}`;
   };
 
+  const resolverUrlFoto = (url?: string | null): string | null => {
+    if (!url) return null;
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+
+    const baseHost = api.defaults?.baseURL
+      ? api.defaults.baseURL.replace(/\/api.*$/, "").replace(/\/v1.*$/, "")
+      : "";
+    const cleanPath = url.replace(/^\/?(public\/|storage\/)*/i, "");
+    return baseHost
+      ? `${baseHost}/storage/${cleanPath}`
+      : `/storage/${cleanPath}`;
+  };
+
+  const formatearFechaEvento = (inicio?: string, fin?: string) => {
+    if (!inicio) return "";
+    const cleanIni = inicio.split("T")[0];
+    const [yI, mI, dI] = cleanIni.split("-");
+    if (!fin || fin === inicio) {
+      return `${dI}/${mI}/${yI}`;
+    }
+    const cleanFin = fin.split("T")[0];
+    const [yF, mF, dF] = cleanFin.split("-");
+    return `${dI}/${mI} al ${dF}/${mF}/${yF}`;
+  };
+
   const cargarDatos = async () => {
     try {
       const storedNombre = await AsyncStorage.getItem("nombre");
       const storedApellido = await AsyncStorage.getItem("apellido");
+      const storedFoto = await AsyncStorage.getItem("foto_perfil_url");
+
       if (storedNombre) setNombre(storedNombre);
       if (storedApellido) setApellido(storedApellido);
+      if (storedFoto) setFotoPerfil(storedFoto);
 
-      const [atletasRes, anunciosRes] = await Promise.all([
-        AtletaApiService.listar({ perPage: 5 }).catch(() => null),
-        AnuncioApiService.obtenerActivos().catch(() => []),
-      ]);
+      const [perfilRes, atletasRes, anunciosRes, agendaVigenteRes] =
+        await Promise.all([
+          PerfilService.getPerfil().catch(() => null),
+          AtletaApiService.listar({ perPage: 5 }).catch(() => null),
+          AnuncioApiService.obtenerActivos().catch(() => []),
+          AgendaService.getAgendaVigente().catch(() => null),
+        ]);
+
+      if (perfilRes?.data) {
+        const p = perfilRes.data;
+        if (p.nombre) setNombre(p.nombre);
+        if (p.apellido) setApellido(p.apellido);
+        if (p.foto_perfil_url || p.foto_perfil) {
+          setFotoPerfil(p.foto_perfil_url || p.foto_perfil);
+        }
+        if (p.entrenador?.disciplina) {
+          setDisciplina(p.entrenador.disciplina);
+        }
+      }
 
       setAtletasRecientes(atletasRes?.data || []);
+      setTotalAtletas(atletasRes?.total || 0);
       setAnuncios(anunciosRes || []);
       setImagenesFallidas({});
-      setMetricas((prev) => ({
-        ...prev,
-        totalAtletas: atletasRes?.total || 0,
-      }));
+
+      // Determinar evento activo o próximo evento de la agenda
+      if (agendaVigenteRes?.id) {
+        const calData = await AgendaService.getCalendario(
+          agendaVigenteRes.id,
+        ).catch(() => null);
+
+        if (calData?.actividades && calData.actividades.length > 0) {
+          const hoyStr = new Date().toISOString().split("T")[0];
+
+          // 1. Buscar si hay una actividad activa hoy
+          const activo = calData.actividades.find((a: Actividad) => {
+            if (!a.fecha_inicio) return false;
+            const ini = a.fecha_inicio.split("T")[0];
+            const fin = a.fecha_fin ? a.fecha_fin.split("T")[0] : ini;
+            return hoyStr >= ini && hoyStr <= fin;
+          });
+
+          if (activo) {
+            setEventoAgenda({ actividad: activo, estado: "activo" });
+          } else {
+            // 2. Si no hay activa hoy, buscar el próximo evento futuro más cercano
+            const futuros = calData.actividades
+              .filter(
+                (a: Actividad) =>
+                  a.fecha_inicio && a.fecha_inicio.split("T")[0] > hoyStr,
+              )
+              .sort((a: Actividad, b: Actividad) =>
+                a.fecha_inicio.localeCompare(b.fecha_inicio),
+              );
+
+            if (futuros.length > 0) {
+              setEventoAgenda({ actividad: futuros[0], estado: "proximo" });
+            } else {
+              setEventoAgenda(null);
+            }
+          }
+        } else {
+          setEventoAgenda(null);
+        }
+      } else {
+        setEventoAgenda(null);
+      }
     } catch {
-      // Manejo silencioso
+      // Silencioso
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -178,6 +270,8 @@ export default function EntrenadorDashboard() {
     }
   };
 
+  const uriFotoFinal = resolverUrlFoto(fotoPerfil);
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -203,7 +297,7 @@ export default function EntrenadorDashboard() {
         />
       }
     >
-      {/* BIENVENIDA */}
+      {/* BIENVENIDA / CARTA DE PRESENTACIÓN */}
       <View
         style={[
           styles.welcomeCard,
@@ -217,24 +311,27 @@ export default function EntrenadorDashboard() {
           <Text style={[styles.welcomeTitle, { color: colors.text }]}>
             Prof. {nombre} {apellido}
           </Text>
-          <View
-            style={[
-              styles.badgeContainer,
-              {
-                backgroundColor: colors.primarySoft,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Ionicons
-              name="shield-checkmark"
-              size={13}
-              color={colors.primary}
-            />
-            <Text style={[styles.badgeText, { color: colors.primary }]}>
-              ENTRENADOR PRINCIPAL
-            </Text>
-          </View>
+
+          {disciplina ? (
+            <View
+              style={[
+                styles.badgeContainer,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name="fitness-outline"
+                size={13}
+                color={colors.primary}
+              />
+              <Text style={[styles.badgeText, { color: colors.primary }]}>
+                {disciplina.toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View
@@ -243,7 +340,15 @@ export default function EntrenadorDashboard() {
             { backgroundColor: colors.primarySoft, borderColor: colors.border },
           ]}
         >
-          <Ionicons name="clipboard-outline" size={28} color={colors.primary} />
+          {uriFotoFinal ? (
+            <Image
+              source={{ uri: uriFotoFinal }}
+              style={styles.avatarImg}
+              resizeMode="cover"
+            />
+          ) : (
+            <Ionicons name="person" size={26} color={colors.primary} />
+          )}
         </View>
       </View>
 
@@ -270,7 +375,6 @@ export default function EntrenadorDashboard() {
                   key={anuncio.id}
                   style={[styles.heroSlide, { backgroundColor: visual.bgDark }]}
                 >
-                  {/* Foto de fondo con velo oscuro al 60% */}
                   {puedeMostrarImagen ? (
                     <>
                       <Image
@@ -296,7 +400,6 @@ export default function EntrenadorDashboard() {
                     </>
                   ) : null}
 
-                  {/* Contenido centrado */}
                   <View style={styles.heroSlideContent}>
                     <View
                       style={[
@@ -350,7 +453,6 @@ export default function EntrenadorDashboard() {
             })}
           </ScrollView>
 
-          {/* Puntos de paginación */}
           {anuncios.length > 1 && (
             <View style={styles.heroDotsWrapper}>
               {anuncios.map((_, idx) => (
@@ -370,81 +472,182 @@ export default function EntrenadorDashboard() {
         </View>
       )}
 
-      {/* MÉTRICAS */}
-      <View style={styles.metricsGrid}>
-        <TouchableOpacity
-          style={[
-            styles.metricCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-          onPress={() => router.push("/(panel)/gestion")}
+      {/* RESUMEN DE ATLETAS ACTIVOS */}
+      <TouchableOpacity
+        style={[
+          styles.singleMetricCard,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+        onPress={() =>
+          router.push({
+            pathname: "/(panel)/gestion",
+            params: { seccion: "atletas" },
+          })
+        }
+        activeOpacity={0.8}
+      >
+        <View
+          style={[styles.metricIconBg, { backgroundColor: colors.primarySoft }]}
         >
+          <Ionicons name="people" size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.singleMetricLabel, { color: colors.subtext }]}>
+            Nómina Bajo Tu Cargo
+          </Text>
+          <Text style={[styles.singleMetricTitle, { color: colors.text }]}>
+            {totalAtletas}{" "}
+            {totalAtletas === 1 ? "Atleta Activo" : "Atletas Activos"}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.subtext} />
+      </TouchableOpacity>
+
+      {/* CARTA DEL EVENTO ACTIVO O PRÓXIMO EN AGENDA */}
+      <View
+        style={[
+          styles.agendaEventCard,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        <View style={styles.agendaHeaderRow}>
           <View
             style={[
-              styles.metricIconBg,
-              { backgroundColor: colors.primarySoft },
+              styles.agendaStatusPill,
+              eventoAgenda?.estado === "activo"
+                ? {
+                    backgroundColor: isDark ? "#064e3b" : "#dcfce7",
+                    borderColor: isDark ? "#059669" : "#86efac",
+                  }
+                : {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.border,
+                  },
             ]}
           >
-            <Ionicons name="people" size={20} color={colors.primary} />
+            <View
+              style={[
+                styles.statusDot,
+                {
+                  backgroundColor:
+                    eventoAgenda?.estado === "activo"
+                      ? "#16a34a"
+                      : colors.primary,
+                },
+              ]}
+            />
+            <Text
+              style={[
+                styles.agendaStatusPillText,
+                {
+                  color:
+                    eventoAgenda?.estado === "activo"
+                      ? "#16a34a"
+                      : colors.primary,
+                },
+              ]}
+            >
+              {eventoAgenda
+                ? eventoAgenda.estado === "activo"
+                  ? "EVENTO ACTIVO HOY"
+                  : "PRÓXIMA ACTIVIDAD EN AGENDA"
+                : "AGENDA ANUAL"}
+            </Text>
           </View>
-          <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.totalAtletas}
-          </Text>
-          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
-            Atletas Activos
-          </Text>
-        </TouchableOpacity>
 
-        <View
-          style={[
-            styles.metricCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.metricIconBg, { backgroundColor: "#f0fdf4" }]}>
-            <Ionicons name="fitness" size={20} color="#16a34a" />
-          </View>
-          <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.evaluacionesMes}
-          </Text>
-          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
-            Evaluaciones (Mes)
-          </Text>
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: "/(panel)/gestion",
+                params: { seccion: "agenda" },
+              })
+            }
+          >
+            <Text style={[styles.verAgendaLink, { color: colors.primary }]}>
+              Ver Calendario
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        <View
-          style={[
-            styles.metricCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.metricIconBg, { backgroundColor: "#fef2f2" }]}>
-            <Ionicons name="warning" size={20} color="#ef4444" />
-          </View>
-          <Text style={[styles.metricNumber, { color: "#ef4444" }]}>
-            {metricas.alertasFisicas}
-          </Text>
-          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
-            Alertas / Fatiga
-          </Text>
-        </View>
+        {eventoAgenda ? (
+          <>
+            <Text style={[styles.agendaEventTitle, { color: colors.text }]}>
+              {eventoAgenda.actividad.titulo}
+            </Text>
 
-        <View
-          style={[
-            styles.metricCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.metricIconBg, { backgroundColor: "#faf5ff" }]}>
-            <Ionicons name="calendar" size={20} color="#9333ea" />
+            <View style={styles.eventMetaInfoRow}>
+              <View style={styles.metaItem}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={14}
+                  color={colors.primary}
+                />
+                <Text style={[styles.metaItemText, { color: colors.subtext }]}>
+                  {formatearFechaEvento(
+                    eventoAgenda.actividad.fecha_inicio,
+                    eventoAgenda.actividad.fecha_fin,
+                  )}
+                </Text>
+              </View>
+
+              {eventoAgenda.actividad.lugar ? (
+                <View style={styles.metaItem}>
+                  <Ionicons
+                    name="location-outline"
+                    size={14}
+                    color={colors.subtext}
+                  />
+                  <Text
+                    style={[styles.metaItemText, { color: colors.subtext }]}
+                    numberOfLines={1}
+                  >
+                    {eventoAgenda.actividad.lugar}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {eventoAgenda.actividad.descripcion ? (
+              <Text
+                style={[styles.agendaEventDesc, { color: colors.subtext }]}
+                numberOfLines={2}
+              >
+                {eventoAgenda.actividad.descripcion}
+              </Text>
+            ) : null}
+
+            {/* BOTÓN TOMAR ASISTENCIA (SI REQUIERE ASISTENCIA) */}
+            {eventoAgenda.actividad.requiere_asistencia && (
+              <TouchableOpacity
+                style={[
+                  styles.btnAsistenciaEvento,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setModalAsistenciaVisible(true)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="clipboard-outline" size={17} color="#ffffff" />
+                <Text style={styles.btnAsistenciaEventoText}>
+                  Tomar Asistencia de Campo
+                </Text>
+              </TouchableOpacity>
+            )}
+          </>
+        ) : (
+          <View style={styles.sinEventosBox}>
+            <Ionicons
+              name="calendar-clear-outline"
+              size={32}
+              color={colors.subtext}
+            />
+            <Text style={[styles.sinEventosTitle, { color: colors.text }]}>
+              Sin Convocatorias Próximas
+            </Text>
+            <Text style={[styles.sinEventosSub, { color: colors.subtext }]}>
+              No hay actividades programadas o activas en la agenda vigente.
+            </Text>
           </View>
-          <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.sesionesHoy}
-          </Text>
-          <Text style={[styles.metricLabel, { color: colors.subtext }]}>
-            Sesiones Hoy
-          </Text>
-        </View>
+        )}
       </View>
 
       {/* ACCIONES DE CAMPO */}
@@ -491,29 +694,6 @@ export default function EntrenadorDashboard() {
               style={[styles.actionSecondarySub, { color: colors.subtext }]}
             >
               Atletas y clubes
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionCardSecondary,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-            onPress={() => router.push("/(panel)/estadisticas")}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="bar-chart-outline"
-              size={24}
-              color={colors.primary}
-            />
-            <Text style={[styles.actionSecondaryTitle, { color: colors.text }]}>
-              Rendimiento
-            </Text>
-            <Text
-              style={[styles.actionSecondarySub, { color: colors.subtext }]}
-            >
-              Métricas grupales
             </Text>
           </TouchableOpacity>
         </View>
@@ -602,6 +782,17 @@ export default function EntrenadorDashboard() {
           cargarDatos();
         }}
       />
+
+      {/* MODAL DE TOMA DE ASISTENCIA */}
+      <TomarAsistenciaModal
+        visible={modalAsistenciaVisible}
+        actividadId={eventoAgenda?.actividad?.id ?? null}
+        onClose={() => setModalAsistenciaVisible(false)}
+        onSuccess={() => {
+          setModalAsistenciaVisible(false);
+          cargarDatos();
+        }}
+      />
     </ScrollView>
   );
 }
@@ -609,7 +800,7 @@ export default function EntrenadorDashboard() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  scrollContent: { padding: 18, paddingBottom: 95 },
+  scrollContent: { padding: 18, paddingBottom: 95, gap: 14 },
   welcomeCard: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -617,7 +808,6 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 16,
   },
   welcomeInfo: { flex: 1 },
   welcomeSubtitle: { fontSize: 12, fontWeight: "600" },
@@ -635,21 +825,25 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
   iconAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 1,
+    borderWidth: 1.5,
+    overflow: "hidden",
+  },
+  avatarImg: {
+    width: "100%",
+    height: "100%",
   },
 
-  /* ================= ESTILOS HERO DEL CARRUSEL ================= */
+  /* HERO CARRUSEL */
   heroCarruselContainer: {
     width: CARD_WIDTH,
     height: HERO_HEIGHT,
     borderRadius: 24,
     overflow: "hidden",
-    marginBottom: 20,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
@@ -765,34 +959,134 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.45)",
   },
 
-  /* ================= MÉTRICAS Y LISTAS ================= */
-  metricsGrid: {
+  /* BANNER NÓMINA ATLETAS */
+  singleMetricCard: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 10,
-    marginBottom: 20,
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 12,
   },
-  metricCard: { width: "48%", padding: 14, borderRadius: 14, borderWidth: 1 },
   metricIconBg: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 10,
   },
-  metricNumber: { fontSize: 22, fontWeight: "bold" },
-  metricLabel: { fontSize: 12, fontWeight: "500", marginTop: 2 },
-  sectionHeader: { fontSize: 16, fontWeight: "bold", marginBottom: 10 },
+  singleMetricLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  singleMetricTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginTop: 2,
+  },
+
+  /* CARTA DE EVENTO ACTIVO O PRÓXIMO */
+  agendaEventCard: {
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 8,
+  },
+  agendaHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  agendaStatusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  agendaStatusPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  verAgendaLink: {
+    fontSize: 11.5,
+    fontWeight: "bold",
+  },
+  agendaEventTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    lineHeight: 21,
+  },
+  eventMetaInfoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 2,
+  },
+  metaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaItemText: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  agendaEventDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  btnAsistenciaEvento: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 6,
+  },
+  btnAsistenciaEventoText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
+  sinEventosBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 18,
+    gap: 6,
+  },
+  sinEventosTitle: {
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  sinEventosSub: {
+    fontSize: 11.5,
+    textAlign: "center",
+  },
+
+  /* ACCIONES DE CAMPO */
+  sectionHeader: { fontSize: 16, fontWeight: "bold", marginTop: 4 },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 10,
+    marginTop: 4,
   },
   verTodoText: { fontSize: 12, fontWeight: "bold" },
-  actionsContainer: { gap: 10, marginBottom: 20 },
+  actionsContainer: { gap: 10 },
   actionButtonPrimary: {
     flexDirection: "row",
     alignItems: "center",

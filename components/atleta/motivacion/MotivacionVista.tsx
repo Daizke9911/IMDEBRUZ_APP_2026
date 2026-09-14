@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import FraseAtleta from "@/components/FraseAtleta";
-import EstadisticasMotivacionView from "@/components/atleta/EstadisticasMotivacionView";
+import EstadisticasMotivacionView from "@/components/atleta/motivacion/EstadisticasMotivacionView";
 import { MotivacionService } from "@/services/motivacion.service";
 
 export default function MotivacionScreen() {

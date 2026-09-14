@@ -13,6 +13,14 @@ export interface ConsumoItem {
   created_at: string;
 }
 
+export interface EvaluacionFisicaItem {
+  id: number;
+  peso_kg: number;
+  estatura_cm: number;
+  porcentaje_grasa?: number | null;
+  fecha_evaluacion: string;
+}
+
 export interface AtletaNutricionDashboardData {
   atleta_id: number;
   plan_activo: PlanNutricionalItem | null;
@@ -23,6 +31,7 @@ export interface AtletaNutricionDashboardData {
   consumos_hoy: ConsumoItem[];
   cumplimiento_semanal: CumplimientoDia[];
   planes_pasados: PlanNutricionalItem[];
+  ultima_evaluacion?: EvaluacionFisicaItem | null;
 }
 
 export const AtletaNutricionApiService = {

@@ -148,29 +148,29 @@ export default function EstadisticasAgendaVista() {
             <View
               style={[
                 styles.kpiIconCircle,
-                { backgroundColor: isDark ? "#064e3b" : "#dcfce7" },
+                { backgroundColor: isDark ? "#3b0764" : "#faf5ff" },
               ]}
             >
               <Ionicons
-                name="shield-checkmark"
+                name="person-outline"
                 size={18}
-                color={isDark ? "#4ade80" : "#16a34a"}
+                color={isDark ? "#c084fc" : "#9333ea"}
               />
             </View>
             <Text
               style={[
                 styles.kpiValue,
-                { color: isDark ? "#4ade80" : "#16a34a" },
+                { color: isDark ? "#c084fc" : "#9333ea" },
               ]}
             >
-              {resumen.tasa_asistencia_global}%
+              {resumen.total_atletas_nomina}
             </Text>
           </View>
           <Text style={[styles.kpiLabel, { color: colors.text }]}>
-            Asistencia Global
+            Atletas a Cargo
           </Text>
           <Text style={[styles.kpiSub, { color: colors.subtext }]}>
-            Presencia total del equipo
+            Nómina activa del entrenador
           </Text>
         </View>
 

@@ -10,7 +10,7 @@ import {
 import { useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import MotivacionView from "@/components/atleta/MotivacionVista";
+import MotivacionView from "@/components/atleta/motivacion/MotivacionVista";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
 import AtletaNutricionVista from "@/components/atleta/nutricion/AtletaNutricionVista";

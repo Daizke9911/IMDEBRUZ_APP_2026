@@ -7,28 +7,35 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "@/context/ThemeContext";
+import { api } from "@/services/api";
+import { PerfilService } from "@/services/perfil.service";
+import { AtletaNutricionApiService } from "@/services/atletaNutricion.service";
+import { MotivacionService } from "@/services/motivacion.service";
 
 interface MetricasAtleta {
   peso: number;
   estatura: number;
   imc: number;
   estadoImc: string;
-  evaluacionesCompletadas: number;
   rachaDias: number;
   registroHoy: boolean;
+  fechaMedicion: string | null;
 }
 
 export default function AtletaDashboard() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const [nombre, setNombre] = useState("Atleta");
   const [apellido, setApellido] = useState("");
+  const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
+  const [disciplinas, setDisciplinas] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -36,27 +43,123 @@ export default function AtletaDashboard() {
     peso: 0,
     estatura: 0,
     imc: 0,
-    estadoImc: "Normal",
-    evaluacionesCompletadas: 0,
+    estadoImc: "Sin datos",
     rachaDias: 0,
     registroHoy: false,
+    fechaMedicion: null,
   });
+
+  const resolverUrlFoto = (url?: string | null): string | null => {
+    if (!url) return null;
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+
+    const baseHost = api.defaults?.baseURL
+      ? api.defaults.baseURL.replace(/\/api.*$/, "").replace(/\/v1.*$/, "")
+      : "";
+    const cleanPath = url.replace(/^\/?(public\/|storage\/)*/i, "");
+    return baseHost
+      ? `${baseHost}/storage/${cleanPath}`
+      : `/storage/${cleanPath}`;
+  };
+
+  const formatearFecha = (fechaRaw?: string | null) => {
+    if (!fechaRaw) return null;
+    const limpia = fechaRaw.split("T")[0];
+    const [y, m, d] = limpia.split("-");
+    if (!y || !m || !d) return limpia;
+    return `${d}/${m}/${y}`;
+  };
 
   const cargarDatos = async () => {
     try {
       const storedNombre = await AsyncStorage.getItem("nombre");
       const storedApellido = await AsyncStorage.getItem("apellido");
+      const storedFoto = await AsyncStorage.getItem("foto_perfil_url");
+      const personaId = await AsyncStorage.getItem("persona_id");
+
       if (storedNombre) setNombre(storedNombre);
       if (storedApellido) setApellido(storedApellido);
+      if (storedFoto) setFotoPerfil(storedFoto);
+
+      const [perfilRes, nutricionRes, motivacionRes] = await Promise.allSettled(
+        [
+          PerfilService.getPerfil(),
+          AtletaNutricionApiService.obtenerMiPlan(),
+          MotivacionService.getEstadisticasAtleta({
+            persona_id: personaId ? parseInt(personaId, 10) : undefined,
+          }),
+        ],
+      );
+
+      if (perfilRes.status === "fulfilled" && perfilRes.value?.data) {
+        const p = perfilRes.value.data;
+        if (p.nombre) setNombre(p.nombre);
+        if (p.apellido) setApellido(p.apellido);
+        if (p.foto_perfil_url || p.foto_perfil) {
+          setFotoPerfil(p.foto_perfil_url || p.foto_perfil);
+        }
+        if (p.atleta?.disciplinas) {
+          setDisciplinas(p.atleta.disciplinas);
+        }
+      }
+
+      // 1. Datos físicos (Evaluación antropométrica del entrenador)
+      let pesoReal = 0;
+      let estaturaM = 0;
+      let imcCalculado = 0;
+      let estadoImc = "Sin datos";
+      let fechaUltimaMedicion: string | null = null;
+
+      if (nutricionRes.status === "fulfilled" && nutricionRes.value) {
+        const evalFisica = nutricionRes.value.ultima_evaluacion;
+
+        if (evalFisica) {
+          pesoReal = Number(evalFisica.peso_kg) || 0;
+          const estCm = Number(evalFisica.estatura_cm) || 0;
+
+          // Convertir a metros si viene en cm
+          estaturaM =
+            estCm > 3
+              ? Number((estCm / 100).toFixed(2))
+              : Number(estCm.toFixed(2));
+
+          if (pesoReal > 0 && estaturaM > 0) {
+            imcCalculado = Number(
+              (pesoReal / (estaturaM * estaturaM)).toFixed(1),
+            );
+
+            if (imcCalculado < 18.5) estadoImc = "Bajo peso";
+            else if (imcCalculado < 25) estadoImc = "Saludable";
+            else if (imcCalculado < 30) estadoImc = "Sobrepeso";
+            else estadoImc = "Obesidad";
+          }
+
+          fechaUltimaMedicion = formatearFecha(evalFisica.fecha_evaluacion);
+        }
+      }
+
+      // 2. Datos motivacionales y racha
+      let rachaCalculada = 0;
+      let yaRegistroHoy = false;
+
+      if (motivacionRes.status === "fulfilled" && motivacionRes.value) {
+        const motData = motivacionRes.value;
+        rachaCalculada = motData.resumen?.racha ?? 0;
+
+        const hoyStr = new Date().toISOString().split("T")[0];
+        yaRegistroHoy = (motData.historial || []).some((item: any) =>
+          item.created_at?.startsWith(hoyStr),
+        );
+      }
 
       setMetricas({
-        peso: 68.5,
-        estatura: 1.74,
-        imc: 22.6,
-        estadoImc: "Saludable",
-        evaluacionesCompletadas: 4,
-        rachaDias: 5,
-        registroHoy: false,
+        peso: pesoReal,
+        estatura: estaturaM,
+        imc: imcCalculado,
+        estadoImc,
+        rachaDias: rachaCalculada,
+        registroHoy: yaRegistroHoy,
+        fechaMedicion: fechaUltimaMedicion,
       });
     } catch (error) {
       console.error("Error al cargar resumen del atleta:", error);
@@ -74,6 +177,8 @@ export default function AtletaDashboard() {
     setRefreshing(true);
     cargarDatos();
   };
+
+  const uriFotoFinal = resolverUrlFoto(fotoPerfil);
 
   if (loading) {
     return (
@@ -97,7 +202,7 @@ export default function AtletaDashboard() {
         />
       }
     >
-      {/* BIENVENIDA */}
+      {/* BIENVENIDA / CARTA DE PRESENTACIÓN */}
       <View
         style={[
           styles.welcomeCard,
@@ -111,22 +216,36 @@ export default function AtletaDashboard() {
           <Text style={[styles.welcomeTitle, { color: colors.text }]}>
             ¡Hola, {nombre} {apellido}!
           </Text>
-          <View
-            style={[
-              styles.badgeContainer,
-              {
-                backgroundColor: colors.primarySoft,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Ionicons name="fitness" size={13} color={colors.primary} />
-            <Text style={[styles.badgeText, { color: colors.primary }]}>
-              ATLETA FEDERADO
-            </Text>
-          </View>
+
+          {/* DISCIPLINAS ASIGNADAS */}
+          {disciplinas.length > 0 ? (
+            <View style={styles.disciplinasWrapper}>
+              {disciplinas.map((disc, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.badgeContainer,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="fitness-outline"
+                    size={12}
+                    color={colors.primary}
+                  />
+                  <Text style={[styles.badgeText, { color: colors.primary }]}>
+                    {disc.toUpperCase()}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
 
+        {/* FOTO DE PERFIL */}
         <View
           style={[
             styles.iconAvatar,
@@ -136,35 +255,69 @@ export default function AtletaDashboard() {
             },
           ]}
         >
-          <Ionicons name="person-outline" size={28} color={colors.primary} />
+          {uriFotoFinal ? (
+            <Image
+              source={{ uri: uriFotoFinal }}
+              style={styles.avatarImg}
+              resizeMode="cover"
+            />
+          ) : (
+            <Ionicons name="person" size={26} color={colors.primary} />
+          )}
         </View>
       </View>
 
-      {/* BANNER DE CHECK-IN DIARIO */}
+      {/* BANNER DE CHECK-IN DIARIO (CAMBIA A TONO DORADO CUANDO COMPLETA EL REGISTRO) */}
       <TouchableOpacity
         style={[
           styles.checkInCard,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.primary,
-          },
+          metricas.registroHoy
+            ? {
+                backgroundColor: isDark ? "#451a03" : "#fefce8",
+                borderColor: "#eab308",
+              }
+            : {
+                backgroundColor: colors.card,
+                borderColor: colors.primary,
+              },
         ]}
-        onPress={() => router.push("/(panel)/motivacion")}
+        onPress={() =>
+          router.push({
+            pathname: "/(panel)/progreso",
+            params: { seccion: "motivacion" },
+          })
+        }
         activeOpacity={0.85}
       >
         <View
           style={[
             styles.checkInIconBg,
-            {
-              backgroundColor: colors.primarySoft,
-              borderColor: colors.border,
-            },
+            metricas.registroHoy
+              ? {
+                  backgroundColor: isDark ? "#78350f" : "#fef9c3",
+                  borderColor: "#f59e0b",
+                }
+              : {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
           ]}
         >
-          <Ionicons name="sparkles" size={22} color={colors.primary} />
+          <Ionicons
+            name={metricas.registroHoy ? "trophy" : "sparkles"}
+            size={22}
+            color={metricas.registroHoy ? "#d97706" : colors.primary}
+          />
         </View>
         <View style={styles.checkInTextWrapper}>
-          <Text style={[styles.checkInTitle, { color: colors.primary }]}>
+          <Text
+            style={[
+              styles.checkInTitle,
+              {
+                color: metricas.registroHoy ? "#ca8a04" : colors.primary,
+              },
+            ]}
+          >
             {metricas.registroHoy
               ? "¡Energía registrada hoy!"
               : "¿Cómo te sientes hoy?"}
@@ -175,135 +328,141 @@ export default function AtletaDashboard() {
               : "Registra tu nivel de motivación y descanso"}
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+        <Ionicons
+          name="chevron-forward"
+          size={20}
+          color={metricas.registroHoy ? "#ca8a04" : colors.primary}
+        />
       </TouchableOpacity>
 
-      {/* CUADRÍCULA DE MÉTRICAS (2 COLUMNAS RESUELTAS) */}
+      {/* CUADRÍCULA DE MÉTRICAS FÍSICAS */}
       <Text style={[styles.sectionHeader, { color: colors.text }]}>
         Ficha Física Actual
       </Text>
       <View style={styles.metricsGrid}>
+        {/* 1. PESO CORPORAL */}
         <View
           style={[
             styles.metricCard,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
-          <View style={[styles.metricIconBg, { backgroundColor: "#eff6ff" }]}>
-            <Ionicons name="speedometer-outline" size={18} color="#0284c7" />
+          <View style={styles.metricCardHeader}>
+            <View style={[styles.metricIconBg, { backgroundColor: "#eff6ff" }]}>
+              <Ionicons name="speedometer-outline" size={18} color="#0284c7" />
+            </View>
           </View>
           <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.peso} kg
+            {metricas.peso > 0 ? `${metricas.peso} kg` : "--"}
           </Text>
           <Text style={[styles.metricLabel, { color: colors.subtext }]}>
             Peso Corporal
           </Text>
+          <View style={styles.metricFooterRow}>
+            <Ionicons
+              name="calendar-outline"
+              size={11}
+              color={colors.subtext}
+            />
+            <Text style={[styles.metricDateText, { color: colors.subtext }]}>
+              {metricas.fechaMedicion
+                ? `Última: ${metricas.fechaMedicion}`
+                : "Sin medición"}
+            </Text>
+          </View>
         </View>
 
+        {/* 2. ESTATURA */}
         <View
           style={[
             styles.metricCard,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
-          <View style={[styles.metricIconBg, { backgroundColor: "#f0fdf4" }]}>
-            <Ionicons name="resize-outline" size={18} color="#16a34a" />
+          <View style={styles.metricCardHeader}>
+            <View style={[styles.metricIconBg, { backgroundColor: "#f0fdf4" }]}>
+              <Ionicons name="resize-outline" size={18} color="#16a34a" />
+            </View>
           </View>
           <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.estatura} m
+            {metricas.estatura > 0 ? `${metricas.estatura} m` : "--"}
           </Text>
           <Text style={[styles.metricLabel, { color: colors.subtext }]}>
             Estatura
           </Text>
+          <View style={styles.metricFooterRow}>
+            <Ionicons
+              name="calendar-outline"
+              size={11}
+              color={colors.subtext}
+            />
+            <Text style={[styles.metricDateText, { color: colors.subtext }]}>
+              {metricas.fechaMedicion
+                ? `Última: ${metricas.fechaMedicion}`
+                : "Sin medición"}
+            </Text>
+          </View>
         </View>
 
+        {/* 3. ÍNDICE DE MASA CORPORAL (IMC) */}
         <View
           style={[
             styles.metricCard,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
-          <View style={[styles.metricIconBg, { backgroundColor: "#fef9c3" }]}>
-            <Ionicons name="heart-outline" size={18} color="#ca8a04" />
+          <View style={styles.metricCardHeader}>
+            <View style={[styles.metricIconBg, { backgroundColor: "#fef9c3" }]}>
+              <Ionicons name="heart-outline" size={18} color="#ca8a04" />
+            </View>
           </View>
           <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.imc}
+            {metricas.imc > 0 ? metricas.imc : "--"}
           </Text>
           <Text style={[styles.metricLabel, { color: colors.subtext }]}>
-            IMC ({metricas.estadoImc})
+            IMC ({metricas.imc > 0 ? metricas.estadoImc : "Sin datos"})
           </Text>
+          <View style={styles.metricFooterRow}>
+            <Ionicons name="fitness-outline" size={11} color={colors.subtext} />
+            <Text style={[styles.metricDateText, { color: colors.subtext }]}>
+              Índice Quetelet
+            </Text>
+          </View>
         </View>
 
+        {/* 4. RACHA ACTIVA */}
         <View
           style={[
             styles.metricCard,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
-          <View style={[styles.metricIconBg, { backgroundColor: "#faf5ff" }]}>
-            <Ionicons name="flame-outline" size={18} color="#9333ea" />
+          <View style={styles.metricCardHeader}>
+            <View style={[styles.metricIconBg, { backgroundColor: "#faf5ff" }]}>
+              <Ionicons name="flame-outline" size={18} color="#9333ea" />
+            </View>
           </View>
           <Text style={[styles.metricNumber, { color: colors.text }]}>
-            {metricas.rachaDias} días
+            {metricas.rachaDias} {metricas.rachaDias === 1 ? "día" : "días"}
           </Text>
           <Text style={[styles.metricLabel, { color: colors.subtext }]}>
             Racha Activa
           </Text>
-        </View>
-      </View>
-
-      {/* PRÓXIMO ENTRENAMIENTO */}
-      <Text style={[styles.sectionHeader, { color: colors.text }]}>
-        Tu Próxima Sesión
-      </Text>
-      <View
-        style={[
-          styles.trainingCard,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.trainingHeader}>
-          <View
-            style={[
-              styles.trainingTag,
-              { backgroundColor: colors.primarySoft },
-            ]}
-          >
+          <View style={styles.metricFooterRow}>
             <Ionicons
-              name="calendar-outline"
-              size={13}
-              color={colors.primary}
+              name={metricas.registroHoy ? "checkmark-circle" : "time-outline"}
+              size={11}
+              color={metricas.registroHoy ? "#16a34a" : colors.subtext}
             />
-            <Text style={[styles.trainingTagText, { color: colors.primary }]}>
-              Hoy • 4:00 PM
+            <Text
+              style={[
+                styles.metricDateText,
+                { color: metricas.registroHoy ? "#16a34a" : colors.subtext },
+              ]}
+            >
+              {metricas.registroHoy ? "Completado hoy" : "Pendiente hoy"}
             </Text>
           </View>
-          <Text style={[styles.trainingLocation, { color: colors.subtext }]}>
-            Pista Municipal
-          </Text>
-        </View>
-
-        <Text style={[styles.trainingTitle, { color: colors.text }]}>
-          Test de Velocidad y Resistencia Anaeróbica
-        </Text>
-        <Text style={[styles.trainingCoach, { color: colors.subtext }]}>
-          Asignado por:{" "}
-          <Text style={[styles.coachBold, { color: colors.text }]}>
-            Prof. Entrenador
-          </Text>
-        </Text>
-
-        <View
-          style={[styles.trainingFooter, { borderTopColor: colors.border }]}
-        >
-          <Ionicons
-            name="information-circle-outline"
-            size={16}
-            color={colors.subtext}
-          />
-          <Text style={[styles.trainingNote, { color: colors.subtext }]}>
-            Llevar calzado de pista e hidratación
-          </Text>
         </View>
       </View>
 
@@ -317,7 +476,12 @@ export default function AtletaDashboard() {
             styles.quickActionCard,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
-          onPress={() => router.push("/(panel)/estadisticas")}
+          onPress={() =>
+            router.push({
+              pathname: "/(panel)/progreso",
+              params: { seccion: "nutricional" },
+            })
+          }
           activeOpacity={0.8}
         >
           <View
@@ -326,13 +490,17 @@ export default function AtletaDashboard() {
               { backgroundColor: colors.primarySoft },
             ]}
           >
-            <Ionicons name="stats-chart" size={22} color={colors.primary} />
+            <Ionicons
+              name="restaurant-outline"
+              size={22}
+              color={colors.primary}
+            />
           </View>
           <Text style={[styles.quickActionTitle, { color: colors.text }]}>
-            Mi Progreso
+            Nutrición
           </Text>
           <Text style={[styles.quickActionSub, { color: colors.subtext }]}>
-            Gráficas y marcas
+            Calorías y comidas
           </Text>
         </TouchableOpacity>
 
@@ -390,6 +558,7 @@ const styles = StyleSheet.create({
   },
   welcomeInfo: {
     flex: 1,
+    marginRight: 10,
   },
   welcomeSubtitle: {
     fontSize: 12,
@@ -400,6 +569,12 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     marginTop: 2,
   },
+  disciplinasWrapper: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 6,
+  },
   badgeContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -407,8 +582,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    alignSelf: "flex-start",
-    marginTop: 6,
     gap: 4,
   },
   badgeText: {
@@ -417,12 +590,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   iconAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 1,
+    borderWidth: 1.5,
+    overflow: "hidden",
+  },
+  avatarImg: {
+    width: "100%",
+    height: "100%",
   },
   checkInCard: {
     flexDirection: "row",
@@ -466,13 +644,17 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     width: "48%",
-    padding: 14,
+    padding: 13,
     borderRadius: 14,
     borderWidth: 1,
     shadowColor: "#000",
     shadowOpacity: 0.02,
     shadowRadius: 4,
     elevation: 1,
+    justifyContent: "space-between",
+  },
+  metricCardHeader: {
+    marginBottom: 6,
   },
   metricIconBg: {
     width: 32,
@@ -480,7 +662,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
   },
   metricNumber: {
     fontSize: 18,
@@ -488,59 +669,18 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 11,
-    fontWeight: "500",
+    fontWeight: "600",
     marginTop: 2,
   },
-  trainingCard: {
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 18,
-  },
-  trainingHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  trainingTag: {
+  metricFooterRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
     gap: 4,
+    marginTop: 6,
   },
-  trainingTagText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  trainingLocation: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  trainingTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    marginTop: 2,
-  },
-  trainingCoach: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-  coachBold: {
-    fontWeight: "600",
-  },
-  trainingFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderTopWidth: 1,
-    marginTop: 12,
-    paddingTop: 8,
-    gap: 6,
-  },
-  trainingNote: {
-    fontSize: 11,
+  metricDateText: {
+    fontSize: 10,
+    fontWeight: "500",
   },
   quickActionsRow: {
     flexDirection: "row",

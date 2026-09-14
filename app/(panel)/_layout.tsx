@@ -611,7 +611,6 @@ export default function PanelLayout() {
           }}
         />
 
-        <Tabs.Screen name="motivacion" options={{ href: null }} />
         <Tabs.Screen name="estadisticas" options={{ href: null }} />
 
         <Tabs.Screen
@@ -869,7 +868,6 @@ export default function PanelLayout() {
                 </Text>
 
                 <View style={styles.submenuList}>
-                  {/* 1. LOGROS PERSONALES */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -910,7 +908,6 @@ export default function PanelLayout() {
                     />
                   </TouchableOpacity>
 
-                  {/* 2. LOGROS DE ATLETAS */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -951,7 +948,6 @@ export default function PanelLayout() {
                     />
                   </TouchableOpacity>
 
-                  {/* 3. LOGROS DEL CLUB (NUEVO) */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
@@ -992,7 +988,6 @@ export default function PanelLayout() {
                     />
                   </TouchableOpacity>
 
-                  {/* 4. ESTADÍSTICAS */}
                   <TouchableOpacity
                     style={[
                       styles.submenuItem,
