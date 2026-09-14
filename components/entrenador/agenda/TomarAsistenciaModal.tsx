@@ -55,7 +55,12 @@ export default function TomarAsistenciaModal({
       const data = await AgendaService.getFormularioAsistencia(id);
       setFormData(data);
       setCantidadExternos(data.cantidad_externos || 0);
-      setAtletasList(data.atletas || []);
+      setAtletasList(
+        (data.atletas || []).map((a) => ({
+          ...a,
+          estatus: a.estatus || "Ausente", // Respaldo por defecto en Ausente
+        })),
+      );
     } catch (error: any) {
       const msg =
         error.response?.data?.message || "No se pudo cargar la planilla.";
@@ -64,6 +69,16 @@ export default function TomarAsistenciaModal({
     } finally {
       setLoading(false);
     }
+  };
+
+  const marcarTodosAusentes = () => {
+    setAtletasList((prev) =>
+      prev.map((a) => ({
+        ...a,
+        estatus: "Ausente",
+        nota_justificacion: null,
+      })),
+    );
   };
 
   const cambiarEstatusAtleta = (
@@ -270,27 +285,48 @@ export default function TomarAsistenciaModal({
                   <Text style={[styles.sectionTitle, { color: colors.text }]}>
                     Nómina ({atletasList.length} Atletas)
                   </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.marcarTodosBtn,
-                      { backgroundColor: colors.primarySoft },
-                    ]}
-                    onPress={marcarTodosPresentes}
-                  >
-                    <Ionicons
-                      name="checkmark-done"
-                      size={14}
-                      color={colors.primary}
-                    />
-                    <Text
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <TouchableOpacity
                       style={[
-                        styles.marcarTodosText,
-                        { color: colors.primary },
+                        styles.marcarTodosBtn,
+                        { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
                       ]}
+                      onPress={marcarTodosAusentes}
                     >
-                      Todos Presentes
-                    </Text>
-                  </TouchableOpacity>
+                      <Ionicons
+                        name="close-circle-outline"
+                        size={13}
+                        color="#dc2626"
+                      />
+                      <Text
+                        style={[styles.marcarTodosText, { color: "#dc2626" }]}
+                      >
+                        Todos Ausentes
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.marcarTodosBtn,
+                        { backgroundColor: colors.primarySoft },
+                      ]}
+                      onPress={marcarTodosPresentes}
+                    >
+                      <Ionicons
+                        name="checkmark-done"
+                        size={13}
+                        color={colors.primary}
+                      />
+                      <Text
+                        style={[
+                          styles.marcarTodosText,
+                          { color: colors.primary },
+                        ]}
+                      >
+                        Todos Presentes
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 {/* LISTADO DE ATLETAS */}

@@ -613,6 +613,14 @@ export default function PanelLayout() {
 
         <Tabs.Screen name="motivacion" options={{ href: null }} />
         <Tabs.Screen name="estadisticas" options={{ href: null }} />
+
+        <Tabs.Screen
+          name="informacion"
+          options={{
+            title: "Información del Sistema",
+            href: null,
+          }}
+        />
       </Tabs>
 
       {/* MODAL INFERIOR: SUBMENÚS FLOTANTES */}
@@ -1359,10 +1367,7 @@ export default function PanelLayout() {
                 style={styles.drawerItem}
                 onPress={() => {
                   setMenuLateralVisible(false);
-                  notify.info(
-                    "IMDEBRUZ - Olympus 2026",
-                    "Instituto Municipal de Deporte de Bruzual. Plataforma de alto rendimiento deportivo (v1.0.0).",
-                  );
+                  router.push("/(panel)/informacion");
                 }}
               >
                 <View

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
   Image,
+  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
@@ -20,6 +21,8 @@ import {
 } from "@/services/club.service";
 import VincularAtletaModal from "./VincularAtletaModal";
 
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
+
 export default function ClubVista() {
   const { colors, isDark } = useTheme();
   const notify = useAlert();
@@ -30,6 +33,7 @@ export default function ClubVista() {
     "plantilla",
   );
   const [logoError, setLogoError] = useState(false);
+  const [fotoPreviewVisible, setFotoPreviewVisible] = useState(false);
 
   // Plantilla
   const [atletas, setAtletas] = useState<AtletaClubItem[]>([]);
@@ -130,6 +134,7 @@ export default function ClubVista() {
   };
 
   const logoUri = resolverUrlImagen(club?.logo_url);
+  const tieneLogoValido = Boolean(logoUri && !logoError);
 
   if (loading) {
     return (
@@ -172,25 +177,45 @@ export default function ClubVista() {
         ]}
       >
         <View style={styles.clubTopRow}>
-          {/* FOTO / LOGO DEL CLUB CON FALLBACK AL ESCUDO */}
-          <View
-            style={[
-              styles.clubIconBg,
-              {
-                backgroundColor: colors.primarySoft,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            {logoUri && !logoError ? (
-              <Image
-                source={{ uri: logoUri }}
-                style={styles.clubLogoImg}
-                resizeMode="cover"
-                onError={() => setLogoError(true)}
-              />
-            ) : (
-              <Ionicons name="shield" size={28} color={colors.primary} />
+          {/* FOTO / LOGO DEL CLUB INTERACTIVO */}
+          <View style={styles.avatarWrapper}>
+            <TouchableOpacity
+              style={[
+                styles.clubIconBg,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                },
+              ]}
+              onPress={() => {
+                if (tieneLogoValido) setFotoPreviewVisible(true);
+              }}
+              activeOpacity={tieneLogoValido ? 0.75 : 1}
+              disabled={!tieneLogoValido}
+            >
+              {tieneLogoValido ? (
+                <Image
+                  source={{ uri: logoUri! }}
+                  style={styles.clubLogoImg}
+                  resizeMode="cover"
+                  onError={() => setLogoError(true)}
+                />
+              ) : (
+                <Ionicons name="shield" size={28} color={colors.primary} />
+              )}
+            </TouchableOpacity>
+
+            {tieneLogoValido && (
+              <TouchableOpacity
+                style={[
+                  styles.zoomPhotoBadge,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setFotoPreviewVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="scan-outline" size={11} color="#ffffff" />
+              </TouchableOpacity>
             )}
           </View>
 
@@ -671,6 +696,49 @@ export default function ClubVista() {
           </View>
         </View>
       </Modal>
+
+      {/* MODAL PREVISUALIZACIÓN DE LOGO EN TAMAÑO COMPLETO */}
+      <Modal
+        visible={fotoPreviewVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setFotoPreviewVisible(false)}
+      >
+        <View style={styles.previewOverlay}>
+          <TouchableOpacity
+            style={styles.previewBackdrop}
+            activeOpacity={1}
+            onPress={() => setFotoPreviewVisible(false)}
+          />
+
+          <View style={styles.previewContent}>
+            <View style={styles.previewHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.previewNombre} numberOfLines={1}>
+                  {club.nombre_escuela}
+                </Text>
+                <Text style={styles.previewSub}>
+                  Escudo / Logo Institucional
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.previewCloseBtn}
+                onPress={() => setFotoPreviewVisible(false)}
+              >
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+
+            {logoUri && (
+              <Image
+                source={{ uri: logoUri }}
+                style={styles.previewImage}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -701,14 +769,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
+  avatarWrapper: {
+    position: "relative",
+  },
   clubIconBg: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    borderWidth: 1,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+  },
+  zoomPhotoBadge: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#ffffff",
+    elevation: 3,
   },
   clubLogoImg: {
     width: "100%",
@@ -889,4 +973,48 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   deleteBtnText: { color: "#ffffff", fontSize: 13, fontWeight: "bold" },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.9)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  previewBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  previewContent: {
+    width: "100%",
+    maxHeight: "85%",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  previewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  previewNombre: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  previewSub: {
+    color: "#94a3b8",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  previewCloseBtn: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+  },
+  previewImage: {
+    width: "100%",
+    height: SCREEN_HEIGHT * 0.55,
+    borderRadius: 18,
+  },
 });

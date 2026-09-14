@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Modal,
   Image,
+  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -22,6 +23,8 @@ import {
   PerfilService,
   PrefijoOption,
 } from "@/services/perfil.service";
+
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 interface InfoItemProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -61,6 +64,7 @@ export default function PerfilScreen() {
   const [perfil, setPerfil] = useState<PerfilData | null>(null);
   const [prefijos, setPrefijos] = useState<PrefijoOption[]>([]);
   const [modalPrefijoVisible, setModalPrefijoVisible] = useState(false);
+  const [fotoPreviewVisible, setFotoPreviewVisible] = useState(false);
 
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
@@ -262,9 +266,15 @@ export default function PerfilScreen() {
                   borderColor: colors.border,
                 },
               ]}
-              onPress={handleSeleccionarFoto}
-              activeOpacity={editando ? 0.8 : 1}
-              disabled={!editando}
+              onPress={() => {
+                if (editando) {
+                  handleSeleccionarFoto();
+                } else if (uriFotoMostrar) {
+                  setFotoPreviewVisible(true);
+                }
+              }}
+              activeOpacity={editando || uriFotoMostrar ? 0.8 : 1}
+              disabled={!editando && !uriFotoMostrar}
             >
               {uriFotoMostrar ? (
                 <Image
@@ -280,7 +290,7 @@ export default function PerfilScreen() {
               )}
             </TouchableOpacity>
 
-            {editando && (
+            {editando ? (
               <TouchableOpacity
                 style={[
                   styles.editPhotoBadge,
@@ -291,7 +301,18 @@ export default function PerfilScreen() {
               >
                 <Ionicons name="camera" size={13} color="#ffffff" />
               </TouchableOpacity>
-            )}
+            ) : uriFotoMostrar ? (
+              <TouchableOpacity
+                style={[
+                  styles.zoomPhotoBadge,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setFotoPreviewVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="scan-outline" size={11} color="#ffffff" />
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           <View style={styles.headerInfo}>
@@ -841,6 +862,47 @@ export default function PerfilScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* MODAL PREVISUALIZACIÓN DE FOTO EN TAMAÑO COMPLETO */}
+      <Modal
+        visible={fotoPreviewVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setFotoPreviewVisible(false)}
+      >
+        <View style={styles.previewOverlay}>
+          <TouchableOpacity
+            style={styles.previewBackdrop}
+            activeOpacity={1}
+            onPress={() => setFotoPreviewVisible(false)}
+          />
+
+          <View style={styles.previewContent}>
+            <View style={styles.previewHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.previewNombre} numberOfLines={1}>
+                  {perfil?.nombre} {perfil?.apellido}
+                </Text>
+                <Text style={styles.previewSub}>Foto de Perfil</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.previewCloseBtn}
+                onPress={() => setFotoPreviewVisible(false)}
+              >
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+
+            {uriFotoMostrar && (
+              <Image
+                source={{ uri: uriFotoMostrar }}
+                style={styles.previewImage}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </LinearGradient>
   );
 }
@@ -903,6 +965,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
+    borderColor: "#ffffff",
+    elevation: 3,
+  },
+  zoomPhotoBadge: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
     borderColor: "#ffffff",
     elevation: 3,
   },
@@ -1115,5 +1190,49 @@ const styles = StyleSheet.create({
   prefixOptionText: {
     fontSize: 14,
     fontWeight: "600",
+  },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.9)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  previewBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  previewContent: {
+    width: "100%",
+    maxHeight: "85%",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  previewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  previewNombre: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  previewSub: {
+    color: "#94a3b8",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  previewCloseBtn: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+  },
+  previewImage: {
+    width: "100%",
+    height: SCREEN_HEIGHT * 0.55,
+    borderRadius: 18,
   },
 });

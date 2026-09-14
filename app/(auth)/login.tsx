@@ -411,7 +411,7 @@ export default function LoginScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        {/* MODAL DE INFORMACIÓN */}
+        {/* MODAL DE INFORMACIÓN INSTITUCIONAL */}
         <Modal
           visible={modalInfoVisible}
           transparent={true}
@@ -480,46 +480,123 @@ export default function LoginScreen() {
           visible={modalRolesVisible}
           transparent={true}
           animationType="fade"
+          onRequestClose={() => setModalRolesVisible(false)}
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Seleccionar Perfil</Text>
-              <Text style={styles.modalSubtitle}>
-                Posees múltiples roles activos en el sistema. ¿Cómo deseas
-                ingresar?
+            <View style={styles.roleModalCard}>
+              {/* Icono Cabecera */}
+              <View style={styles.roleModalHeaderIconBox}>
+                <Ionicons name="swap-horizontal" size={26} color="#0284c7" />
+              </View>
+
+              <Text style={styles.roleModalTitle}>Selecciona tu Perfil</Text>
+              {authDataTemp?.persona?.nombre ? (
+                <Text style={styles.roleModalGreeting}>
+                  ¡Hola, {authDataTemp.persona.nombre}!
+                </Text>
+              ) : null}
+              <Text style={styles.roleModalSubtitle}>
+                Posees doble credencial activa en el sistema. Elige cómo deseas
+                ingresar en esta sesión:
               </Text>
 
+              {/* OPCIÓN: ENTRENADOR */}
               <TouchableOpacity
-                style={[styles.roleButton, styles.entrenadorButton]}
+                style={styles.roleCardOption}
                 onPress={() =>
                   authDataTemp &&
                   finalizarInicioSesion("entrenador", authDataTemp)
                 }
+                activeOpacity={0.85}
               >
-                <Text style={styles.roleButtonIcon}>📋</Text>
-                <View>
-                  <Text style={styles.roleButtonTitle}>
-                    Panel de Entrenador
-                  </Text>
-                  <Text style={styles.roleButtonDesc}>
-                    Gestión deportiva y evaluaciones
-                  </Text>
-                </View>
+                <LinearGradient
+                  colors={["#f0f9ff", "#e0f2fe"]}
+                  style={[styles.roleCardGradient, { borderColor: "#7dd3fc" }]}
+                >
+                  <View
+                    style={[
+                      styles.roleCardIconContainer,
+                      { backgroundColor: "#bae6fd" },
+                    ]}
+                  >
+                    <Ionicons name="clipboard" size={24} color="#0284c7" />
+                  </View>
+
+                  <View style={styles.roleCardContent}>
+                    <View style={styles.roleCardTitleRow}>
+                      <Text style={styles.roleCardTitle}>Entrenador</Text>
+                      <View
+                        style={[
+                          styles.roleCardBadge,
+                          { backgroundColor: "#0284c7" },
+                        ]}
+                      >
+                        <Text style={styles.roleCardBadgeText}>GESTIÓN</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.roleCardDescription}>
+                      Planifica actividades, pasa asistencia y gestiona el
+                      expediente de tus atletas.
+                    </Text>
+                  </View>
+
+                  <Ionicons name="chevron-forward" size={18} color="#0284c7" />
+                </LinearGradient>
               </TouchableOpacity>
 
+              {/* OPCIÓN: ATLETA */}
               <TouchableOpacity
-                style={[styles.roleButton, styles.atletaButton]}
+                style={styles.roleCardOption}
                 onPress={() =>
                   authDataTemp && finalizarInicioSesion("atleta", authDataTemp)
                 }
+                activeOpacity={0.85}
               >
-                <Text style={styles.roleButtonIcon}>🏃</Text>
-                <View>
-                  <Text style={styles.roleButtonTitle}>Panel de Atleta</Text>
-                  <Text style={styles.roleButtonDesc}>
-                    Seguimiento, motivación y métricas
-                  </Text>
-                </View>
+                <LinearGradient
+                  colors={["#f0fdf4", "#dcfce7"]}
+                  style={[styles.roleCardGradient, { borderColor: "#86efac" }]}
+                >
+                  <View
+                    style={[
+                      styles.roleCardIconContainer,
+                      { backgroundColor: "#bbf7d0" },
+                    ]}
+                  >
+                    <Ionicons name="fitness" size={24} color="#16a34a" />
+                  </View>
+
+                  <View style={styles.roleCardContent}>
+                    <View style={styles.roleCardTitleRow}>
+                      <Text style={styles.roleCardTitle}>Atleta</Text>
+                      <View
+                        style={[
+                          styles.roleCardBadge,
+                          { backgroundColor: "#16a34a" },
+                        ]}
+                      >
+                        <Text style={styles.roleCardBadgeText}>DEPORTISTA</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.roleCardDescription}>
+                      Consulta tu nutrición diaria, evaluaciones físicas, logros
+                      y avance deportivo.
+                    </Text>
+                  </View>
+
+                  <Ionicons name="chevron-forward" size={18} color="#16a34a" />
+                </LinearGradient>
+              </TouchableOpacity>
+
+              {/* CANCELAR O REGRESAR */}
+              <TouchableOpacity
+                style={styles.roleModalCancelBtn}
+                onPress={() => {
+                  setModalRolesVisible(false);
+                  setAuthDataTemp(null);
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.roleModalCancelText}>Volver al inicio</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -652,18 +729,18 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
   modalContent: {
     backgroundColor: "#ffffff",
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 24,
     width: "100%",
     maxWidth: 380,
-    elevation: 6,
+    elevation: 8,
     alignItems: "center",
   },
   infoIconContainer: {
@@ -730,25 +807,113 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeModalBtnText: { color: "#ffffff", fontSize: 15, fontWeight: "bold" },
-  modalSubtitle: {
+  roleModalCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 24,
+    padding: 22,
+    width: "100%",
+    maxWidth: 390,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 14,
+    elevation: 10,
+  },
+  roleModalHeaderIconBox: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "#e0f2fe",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: "#bae6fd",
+  },
+  roleModalTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#0f172a",
+    textAlign: "center",
+    letterSpacing: -0.3,
+  },
+  roleModalGreeting: {
     fontSize: 14,
+    fontWeight: "700",
+    color: "#0284c7",
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  roleModalSubtitle: {
+    fontSize: 12.5,
     color: "#64748b",
     textAlign: "center",
-    marginBottom: 24,
-    lineHeight: 20,
+    marginBottom: 18,
+    lineHeight: 18,
+    paddingHorizontal: 4,
   },
-  roleButton: {
+  roleCardOption: {
+    width: "100%",
+    marginBottom: 12,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  roleCardGradient: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
+    padding: 14,
+    borderRadius: 16,
     borderWidth: 1.5,
-    width: "100%",
   },
-  entrenadorButton: { backgroundColor: "#eff6ff", borderColor: "#3b82f6" },
-  atletaButton: { backgroundColor: "#f0fdf4", borderColor: "#22c55e" },
-  roleButtonIcon: { fontSize: 28, marginRight: 14 },
-  roleButtonTitle: { fontSize: 16, fontWeight: "bold", color: "#0f172a" },
-  roleButtonDesc: { fontSize: 12, color: "#64748b", marginTop: 2 },
+  roleCardIconContainer: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  roleCardContent: {
+    flex: 1,
+    paddingRight: 6,
+  },
+  roleCardTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 3,
+  },
+  roleCardTitle: {
+    fontSize: 15.5,
+    fontWeight: "bold",
+    color: "#0f172a",
+  },
+  roleCardBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 5,
+  },
+  roleCardBadgeText: {
+    color: "#ffffff",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  roleCardDescription: {
+    fontSize: 11.5,
+    color: "#64748b",
+    lineHeight: 16,
+  },
+  roleModalCancelBtn: {
+    marginTop: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: "center",
+  },
+  roleModalCancelText: {
+    fontSize: 13,
+    color: "#64748b",
+    fontWeight: "600",
+  },
 });
