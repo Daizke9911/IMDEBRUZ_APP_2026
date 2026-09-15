@@ -320,7 +320,11 @@ export default function PerfilScreen() {
               {perfil?.nombre} {perfil?.apellido}
             </Text>
             <Text style={[styles.headerCedula, { color: colors.subtext }]}>
-              {perfil?.cedula_completa}
+              {perfil?.nombre_nacionalidad
+                ? `${perfil.nombre_nacionalidad.toUpperCase()}-${perfil.cedula}`
+                : perfil?.cedula_completa
+                  ? perfil.cedula_completa.toUpperCase()
+                  : ""}
             </Text>
             <View style={styles.badgeRow}>
               <View
@@ -333,7 +337,7 @@ export default function PerfilScreen() {
                 ]}
               >
                 <Text style={[styles.roleBadgeText, { color: colors.primary }]}>
-                  MODO {rolActivo.toUpperCase()}
+                  {rolActivo.toUpperCase()}
                 </Text>
               </View>
             </View>
@@ -343,6 +347,7 @@ export default function PerfilScreen() {
         {/* MODO SOLO VISTA */}
         {!editando ? (
           <>
+            {/* 1. INFORMACIÓN PERSONAL */}
             <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
               Información Personal
             </Text>
@@ -362,6 +367,16 @@ export default function PerfilScreen() {
                 icon="person-outline"
                 label="Apellido"
                 value={perfil?.apellido}
+                colors={colors}
+              />
+              <InfoItem
+                icon="flag-outline"
+                label="Nacionalidad"
+                value={
+                  perfil?.nombre_nacionalidad
+                    ? perfil.nombre_nacionalidad.toUpperCase()
+                    : "V"
+                }
                 colors={colors}
               />
               <InfoItem
@@ -396,10 +411,12 @@ export default function PerfilScreen() {
               />
             </View>
 
+            {/* SECCIONES PARA ATLETA */}
             {!esEntrenador && perfil?.atleta && (
               <>
+                {/* 2. FICHA TÉCNICA DEL ATLETA (DEPORTIVA) */}
                 <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
-                  Ficha Técnica del Atleta
+                  Ficha Deportiva
                 </Text>
                 <View
                   style={[
@@ -447,9 +464,256 @@ export default function PerfilScreen() {
                     colors={colors}
                   />
                 </View>
+
+                {/* 3. INFORMACIÓN ACADÉMICA */}
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Información Académica
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  {perfil.atleta.academia ? (
+                    <>
+                      <InfoItem
+                        icon="business-outline"
+                        label="Plantel Educativo"
+                        value={perfil.atleta.academia.institucion}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="school-outline"
+                        label="Nivel Académico"
+                        value={perfil.atleta.academia.nivel_academico}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="book-outline"
+                        label="Grado / Año"
+                        value={perfil.atleta.academia.grado}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="time-outline"
+                        label="Turno de Clases"
+                        value={perfil.atleta.academia.turno}
+                        colors={colors}
+                      />
+                    </>
+                  ) : (
+                    <Text
+                      style={[
+                        styles.emptySectionNote,
+                        { color: colors.subtext },
+                      ]}
+                    >
+                      No se ha registrado información escolar para este atleta.
+                    </Text>
+                  )}
+                </View>
+
+                {/* 4. MORFOLOGÍA Y CONDICIÓN MÉDICA */}
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Morfología y Salud
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  {perfil.atleta.morfologico ? (
+                    <>
+                      <InfoItem
+                        icon="water-outline"
+                        label="Tipo de Sangre"
+                        value={perfil.atleta.morfologico.tipo_sangre}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="body-outline"
+                        label="Lateralidad"
+                        value={perfil.atleta.morfologico.lateralidad}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="shirt-outline"
+                        label="Tallas de Indumentaria"
+                        value={`Calzado: ${perfil.atleta.morfologico.talla_zapato || "N/A"} • Franela: ${perfil.atleta.morfologico.talla_franela || "N/A"} • Short: ${perfil.atleta.morfologico.talla_short || "N/A"} • Mono: ${perfil.atleta.morfologico.talla_mono || "N/A"}`}
+                        colors={colors}
+                      />
+                      <InfoItem
+                        icon="medkit-outline"
+                        label="Alergias o Condiciones"
+                        value={
+                          perfil.atleta.morfologico.alergico_medicamentos
+                            ? `Sí reporta: ${perfil.atleta.morfologico.especificacion_alergia || "No especificada"}`
+                            : "No reporta alergias conocidas"
+                        }
+                        colors={colors}
+                      />
+                    </>
+                  ) : (
+                    <Text
+                      style={[
+                        styles.emptySectionNote,
+                        { color: colors.subtext },
+                      ]}
+                    >
+                      No hay datos morfológicos registrados.
+                    </Text>
+                  )}
+                </View>
+
+                {/* 5. GRUPO FAMILIAR Y REPRESENTANTES */}
+                <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+                  Grupo Familiar / Representantes
+                </Text>
+                <View style={{ gap: 8, marginBottom: 14 }}>
+                  {perfil.atleta.representantes &&
+                  perfil.atleta.representantes.length > 0 ? (
+                    perfil.atleta.representantes.map((rep) => (
+                      <View
+                        key={rep.id}
+                        style={[
+                          styles.card,
+                          styles.repCard,
+                          {
+                            backgroundColor: colors.card,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <View style={styles.repHeaderRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[styles.repNombre, { color: colors.text }]}
+                            >
+                              {rep.nombre}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.repCedula,
+                                { color: colors.subtext },
+                              ]}
+                            >
+                              C.I. {rep.cedula ? rep.cedula.toUpperCase() : ""}
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: "flex-end", gap: 4 }}>
+                            <View
+                              style={[
+                                styles.parentescoBadge,
+                                { backgroundColor: colors.primarySoft },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.parentescoText,
+                                  { color: colors.primary },
+                                ]}
+                              >
+                                {rep.parentesco.toUpperCase()}
+                              </Text>
+                            </View>
+                            {rep.es_representante_legal && (
+                              <View style={styles.legalBadge}>
+                                <Ionicons
+                                  name="checkmark-circle"
+                                  size={10}
+                                  color="#16a34a"
+                                />
+                                <Text style={styles.legalBadgeText}>
+                                  Representante Legal
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.repDivider,
+                            { backgroundColor: colors.border },
+                          ]}
+                        />
+
+                        <View style={styles.repInfoRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.repInfoLabel,
+                                { color: colors.subtext },
+                              ]}
+                            >
+                              Contacto Telefónico
+                            </Text>
+                            <Text
+                              style={[
+                                styles.repInfoVal,
+                                { color: colors.text },
+                              ]}
+                            >
+                              {rep.telefono}
+                            </Text>
+                          </View>
+                          {rep.profesion_oficio ? (
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.repInfoLabel,
+                                  { color: colors.subtext },
+                                ]}
+                              >
+                                Profesión u Oficio
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.repInfoVal,
+                                  { color: colors.text },
+                                ]}
+                              >
+                                {rep.profesion_oficio}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </View>
+                    ))
+                  ) : (
+                    <View
+                      style={[
+                        styles.card,
+                        {
+                          backgroundColor: colors.card,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.emptySectionNote,
+                          { color: colors.subtext },
+                        ]}
+                      >
+                        No hay familiares o representantes registrados en el
+                        expediente.
+                      </Text>
+                    </View>
+                  )}
+                </View>
               </>
             )}
 
+            {/* SECCIÓN PARA ENTRENADOR */}
             {esEntrenador && perfil?.entrenador && (
               <>
                 <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
@@ -472,7 +736,7 @@ export default function PerfilScreen() {
                   />
                   <InfoItem
                     icon="business-outline"
-                    label="Sedes de Trabajo"
+                    label="Sedes / Clubes"
                     value={
                       perfil.entrenador.sedes.length > 0
                         ? perfil.entrenador.sedes.join(", ")
@@ -1052,6 +1316,65 @@ const styles = StyleSheet.create({
   },
   infoRowValue: {
     fontSize: 13.5,
+    fontWeight: "600",
+  },
+  emptySectionNote: {
+    fontSize: 12.5,
+    fontStyle: "italic",
+    textAlign: "center",
+    paddingVertical: 6,
+  },
+  repCard: {
+    padding: 14,
+    marginBottom: 8,
+  },
+  repHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  repNombre: {
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  repCedula: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  parentescoBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  parentescoText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  legalBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  legalBadgeText: {
+    fontSize: 9.5,
+    color: "#16a34a",
+    fontWeight: "700",
+  },
+  repDivider: {
+    height: 1,
+    marginVertical: 10,
+  },
+  repInfoRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  repInfoLabel: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  repInfoVal: {
+    fontSize: 12.5,
     fontWeight: "600",
   },
   primaryActionButton: {

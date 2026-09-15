@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   Modal,
   TextInput,
-  Alert,
   FlatList,
   Linking,
 } from "react-native";
@@ -20,7 +19,6 @@ import {
   AtletaNutricionItem,
   DashboardNutricionAtleta,
   PlanNutricionalItem,
-  EvaluacionAntropometricaItem,
 } from "@/services/nutricion.service";
 import CrearPlanNutricionalModal from "./CrearPlanNutricionalModal";
 import FundamentosNutricionalesModal from "./FundamentosNutricionalesModal";
@@ -52,10 +50,11 @@ export default function NutricionVista() {
   const [modalSelectorVisible, setModalSelectorVisible] = useState(false);
   const [searchAtletaQuery, setSearchAtletaQuery] = useState("");
 
-  // Modales
+  // Modales informativos y de creación
   const [modalCrearVisible, setModalCrearVisible] = useState(false);
   const [modalFundamentosVisible, setModalFundamentosVisible] = useState(false);
   const [modalHistorialVisible, setModalHistorialVisible] = useState(false);
+  const [modalGuiaVisible, setModalGuiaVisible] = useState(false);
   const [planesPasados, setPlanesPasados] = useState<PlanNutricionalItem[]>([]);
   const [loadingHistorial, setLoadingHistorial] = useState(false);
 
@@ -72,6 +71,16 @@ export default function NutricionVista() {
   // Modal Ver Evaluación Detallada
   const [evalDetalle, setEvalDetalle] = useState<any | null>(null);
   const [modalEvalDetalleVisible, setModalEvalDetalleVisible] = useState(false);
+
+  // Modales de Confirmación de Eliminación Personalizados
+  const [deleteEvalModalVisible, setDeleteEvalModalVisible] = useState(false);
+  const [evalAEliminar, setEvalAEliminar] = useState<any | null>(null);
+  const [eliminandoEval, setEliminandoEval] = useState(false);
+
+  const [deletePlanModalVisible, setDeletePlanModalVisible] = useState(false);
+  const [planAEliminar, setPlanAEliminar] =
+    useState<PlanNutricionalItem | null>(null);
+  const [eliminandoPlan, setEliminandoPlan] = useState(false);
 
   useEffect(() => {
     cargarAtletas();
@@ -216,56 +225,52 @@ export default function NutricionVista() {
     }
   };
 
-  const handleEliminarEvaluacion = (evalId: number) => {
-    Alert.alert(
-      "Eliminar Evaluación",
-      "¿Deseas eliminar este registro físico? Esta acción afectará el historial antropométrico.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await NutricionApiService.eliminarEvaluacion(evalId);
-              notify.success(
-                "Evaluación Eliminada",
-                "El registro ha sido retirado.",
-              );
-              if (atletaSeleccionado) seleccionarAtleta(atletaSeleccionado);
-            } catch {
-              notify.error("Error", "No se pudo eliminar el registro.");
-            }
-          },
-        },
-      ],
-    );
+  const abrirModalEliminarEvaluacion = (medida: any) => {
+    setEvalAEliminar(medida);
+    setDeleteEvalModalVisible(true);
   };
 
-  const handleEliminarPlan = (planId: number) => {
-    Alert.alert(
-      "Eliminar Plan Nutricional",
-      "¿Deseas retirar este plan? Los consumos del atleta no se borrarán.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await NutricionApiService.eliminarPlan(planId);
-              notify.success(
-                "Plan Eliminado",
-                "El plan nutricional ha sido retirado.",
-              );
-              if (atletaSeleccionado) seleccionarAtleta(atletaSeleccionado);
-            } catch {
-              notify.error("Error", "No se pudo retirar el plan.");
-            }
-          },
-        },
-      ],
-    );
+  const ejecutarEliminarEvaluacion = async () => {
+    if (!evalAEliminar) return;
+    try {
+      setEliminandoEval(true);
+      await NutricionApiService.eliminarEvaluacion(evalAEliminar.id);
+      notify.success(
+        "Evaluación Eliminada",
+        "La medición física ha sido retirada del historial.",
+      );
+      setDeleteEvalModalVisible(false);
+      setEvalAEliminar(null);
+      if (atletaSeleccionado) seleccionarAtleta(atletaSeleccionado);
+    } catch {
+      notify.error("Error", "No se pudo eliminar el registro antropométrico.");
+    } finally {
+      setEliminandoEval(false);
+    }
+  };
+
+  const abrirModalEliminarPlan = (planItem: PlanNutricionalItem) => {
+    setPlanAEliminar(planItem);
+    setDeletePlanModalVisible(true);
+  };
+
+  const ejecutarEliminarPlan = async () => {
+    if (!planAEliminar) return;
+    try {
+      setEliminandoPlan(true);
+      await NutricionApiService.eliminarPlan(planAEliminar.id);
+      notify.success(
+        "Plan Eliminado",
+        "El plan nutricional ha sido cancelado exitosamente.",
+      );
+      setDeletePlanModalVisible(false);
+      setPlanAEliminar(null);
+      if (atletaSeleccionado) seleccionarAtleta(atletaSeleccionado);
+    } catch {
+      notify.error("Error", "No se pudo retirar el plan nutricional.");
+    } finally {
+      setEliminandoPlan(false);
+    }
   };
 
   const getCumplimientoVisual = (estado: string) => {
@@ -296,7 +301,6 @@ export default function NutricionVista() {
     );
   }
 
-  // Cálculos porcentuales del plan activo (idéntico al dashboard web)
   const plan = dashboard?.plan_activo;
   const totalKcal = plan?.calorias_objetivo || 1;
   const pctProt = plan
@@ -311,7 +315,7 @@ export default function NutricionVista() {
 
   return (
     <View style={styles.container}>
-      {/* BOTONES DE ACCIÓN DE CABECERA (ESTILO WEB) */}
+      {/* BOTONES DE ACCIÓN DE CABECERA */}
       <View style={styles.headerBar}>
         {/* REPORTE PDF */}
         <TouchableOpacity
@@ -336,7 +340,7 @@ export default function NutricionVista() {
           <Ionicons name="add" size={16} color="#ffffff" />
         </TouchableOpacity>
 
-        {/* FUNDAMENTOS */}
+        {/* FUNDAMENTOS CIENTÍFICOS */}
         <TouchableOpacity
           style={[
             styles.btnHeader,
@@ -374,9 +378,29 @@ export default function NutricionVista() {
             Historial
           </Text>
         </TouchableOpacity>
+
+        {/* BOTÓN GUÍA DE USO */}
+        <TouchableOpacity
+          style={[
+            styles.btnHeader,
+            styles.btnGuiaHeader,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.border,
+              borderWidth: 1,
+            },
+          ]}
+          onPress={() => setModalGuiaVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="help-circle-outline"
+            size={16}
+            color={colors.primary}
+          />
+        </TouchableOpacity>
       </View>
 
-      {/* SELECTOR DE ATLETA CON BUSCADOR */}
       {/* SELECTOR DE ATLETA */}
       <View
         style={[
@@ -384,9 +408,25 @@ export default function NutricionVista() {
           { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
-        <Text style={[styles.selectorLabel, { color: colors.subtext }]}>
-          ATLETA A GESTIONAR
-        </Text>
+        <View style={styles.selectorHeaderRow}>
+          <Text style={[styles.selectorLabel, { color: colors.subtext }]}>
+            ATLETA A GESTIONAR
+          </Text>
+          <TouchableOpacity
+            style={styles.btnAyudaLink}
+            onPress={() => setModalGuiaVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="information-circle-outline"
+              size={13}
+              color={colors.primary}
+            />
+            <Text style={[styles.btnAyudaLinkText, { color: colors.primary }]}>
+              ¿Cómo funciona?
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {atletas.length === 0 ? (
           <View
@@ -492,7 +532,7 @@ export default function NutricionVista() {
                     styles.deletePlanBtn,
                     { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
                   ]}
-                  onPress={() => handleEliminarPlan(plan.id)}
+                  onPress={() => abrirModalEliminarPlan(plan)}
                 >
                   <Ionicons name="trash-outline" size={15} color="#dc2626" />
                 </TouchableOpacity>
@@ -506,7 +546,7 @@ export default function NutricionVista() {
                 </Text>
               </View>
 
-              {/* BARRAS DE PROGRESO DE MACROS (IDÉNTICO A LA WEB) */}
+              {/* BARRAS DE PROGRESO DE MACROS */}
               <View style={styles.macrosProgressContainer}>
                 {/* PROTEÍNAS */}
                 <View style={styles.macroProgressItem}>
@@ -798,7 +838,7 @@ export default function NutricionVista() {
                           styles.iconBtnAction,
                           { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
                         ]}
-                        onPress={() => handleEliminarEvaluacion(medida.id)}
+                        onPress={() => abrirModalEliminarEvaluacion(medida)}
                       >
                         <Ionicons
                           name="trash-outline"
@@ -896,7 +936,7 @@ export default function NutricionVista() {
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => handleEliminarPlan(p.id)}
+                    onPress={() => abrirModalEliminarPlan(p)}
                     style={styles.deletePlanBtn}
                   >
                     <Ionicons name="trash-outline" size={15} color="#dc2626" />
@@ -1389,6 +1429,384 @@ export default function NutricionVista() {
           </View>
         </View>
       </Modal>
+
+      {/* 7. MODAL DE GUÍA Y AYUDA DE LA VISTA */}
+      <Modal
+        visible={modalGuiaVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setModalGuiaVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.guiaModalCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            {/* CABECERA GUÍA */}
+            <View
+              style={[styles.modalHeader, { borderBottomColor: colors.border }]}
+            >
+              <View style={styles.guiaHeaderGroup}>
+                <View
+                  style={[
+                    styles.guiaIconCircle,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons name="book" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>
+                    Guía del Módulo Nutricional
+                  </Text>
+                  <Text
+                    style={[styles.guiaSubtitle, { color: colors.subtext }]}
+                  >
+                    Aprende cómo gestionar los planes y medidas
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setModalGuiaVisible(false)}
+                style={[
+                  styles.closeIconBtn,
+                  { backgroundColor: colors.inputBg },
+                ]}
+              >
+                <Ionicons name="close" size={18} color={colors.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            {/* CONTENIDO DE PASOS */}
+            <ScrollView
+              style={styles.guiaBody}
+              contentContainerStyle={styles.guiaBodyContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View
+                style={[
+                  styles.guiaStepItem,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stepNumberBadge,
+                    { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Text style={styles.stepNumberText}>1</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    Selecciona al Atleta
+                  </Text>
+                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
+                    Pulsa sobre la tarjeta de selección para buscar al atleta
+                    por nombre o cédula. Toda la pantalla cambiará
+                    inmediatamente para reflejar su expediente físico y
+                    calórico.
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.guiaStepItem,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stepNumberBadge,
+                    { backgroundColor: "#16a34a" },
+                  ]}
+                >
+                  <Text style={styles.stepNumberText}>2</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    Crea y Periodiza Dietas
+                  </Text>
+                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
+                    Presiona el botón{" "}
+                    <Ionicons name="add" size={13} color={colors.text} /> en la
+                    barra superior para crear un plan. Puedes establecer el
+                    enfoque dietético, la meta calórica y el rango de fechas. Si
+                    el plan inicia en el futuro, quedará en cola para su
+                    activación automática.
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.guiaStepItem,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stepNumberBadge,
+                    { backgroundColor: "#ca8a04" },
+                  ]}
+                >
+                  <Text style={styles.stepNumberText}>3</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    Registra Evaluaciones Físicas
+                  </Text>
+                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
+                    En la sección de Evolución Física, pulsa "Medición" para
+                    registrar el peso y estatura. Al ingresar los 4 pliegues
+                    cutáneos (Tricipital, Subescapular, Supraespinal y
+                    Abdominal), el sistema calculará automáticamente el
+                    porcentaje de grasa con la fórmula Yuhasz.
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.guiaStepItem,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stepNumberBadge,
+                    { backgroundColor: "#9333ea" },
+                  ]}
+                >
+                  <Text style={styles.stepNumberText}>4</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    Supervisa la Adherencia
+                  </Text>
+                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
+                    El semáforo semanal de 7 días compara las calorías
+                    consumidas por el atleta en su app contra la meta diaria
+                    asignada. Los colores reflejan si el atleta se encuentra en
+                    rango óptimo, en déficit o en exceso.
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.guiaStepItem,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stepNumberBadge,
+                    { backgroundColor: "#dc2626" },
+                  ]}
+                >
+                  <Text style={styles.stepNumberText}>5</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    Exporta Reportes en PDF
+                  </Text>
+                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
+                    Pulsa el botón rojo con el ícono de documento en la barra
+                    superior para generar y descargar instantáneamente el
+                    informe antropométrico y nutricional del atleta.
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View
+              style={[styles.modalFooter, { borderTopColor: colors.border }]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.btnEntendido,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setModalGuiaVisible(false)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="checkmark-circle" size={17} color="#ffffff" />
+                <Text style={styles.btnEntendidoText}>Entendido</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 8. MODAL CONFIRMACIÓN ELIMINACIÓN DE EVALUACIÓN FÍSICA */}
+      <Modal
+        visible={deleteEvalModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          !eliminandoEval && setDeleteEvalModalVisible(false)
+        }
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.confirmDialog,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View
+              style={[
+                styles.warningIconCircle,
+                { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
+              ]}
+            >
+              <Ionicons name="trash" size={26} color="#dc2626" />
+            </View>
+
+            <Text style={[styles.confirmTitle, { color: colors.text }]}>
+              ¿Eliminar Medición Física?
+            </Text>
+
+            <Text style={[styles.confirmMessage, { color: colors.subtext }]}>
+              ¿Deseas retirar la evaluación de{" "}
+              <Text style={{ fontWeight: "bold", color: colors.text }}>
+                {evalAEliminar?.peso_kg} kg y {evalAEliminar?.estatura_cm} cm
+              </Text>{" "}
+              registrada el{" "}
+              <Text style={{ fontWeight: "bold", color: colors.text }}>
+                {formatearFecha(evalAEliminar?.fecha_evaluacion)}
+              </Text>
+              ? Esta acción recalculará el historial físico del atleta.
+            </Text>
+
+            <View style={styles.confirmButtonsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => setDeleteEvalModalVisible(false)}
+                disabled={eliminandoEval}
+              >
+                <Text style={[styles.cancelBtnText, { color: colors.text }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={ejecutarEliminarEvaluacion}
+                disabled={eliminandoEval}
+              >
+                {eliminandoEval ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <>
+                    <Ionicons name="trash-outline" size={15} color="#ffffff" />
+                    <Text style={styles.deleteBtnText}>Sí, Eliminar</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 9. MODAL CONFIRMACIÓN ELIMINACIÓN DE PLAN NUTRICIONAL */}
+      <Modal
+        visible={deletePlanModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          !eliminandoPlan && setDeletePlanModalVisible(false)
+        }
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.confirmDialog,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View
+              style={[
+                styles.warningIconCircle,
+                { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
+              ]}
+            >
+              <Ionicons name="restaurant" size={26} color="#dc2626" />
+            </View>
+
+            <Text style={[styles.confirmTitle, { color: colors.text }]}>
+              ¿Eliminar Plan Nutricional?
+            </Text>
+
+            <Text style={[styles.confirmMessage, { color: colors.subtext }]}>
+              ¿Deseas retirar el plan{" "}
+              <Text style={{ fontWeight: "bold", color: colors.text }}>
+                "{planAEliminar?.titulo_plan}"
+              </Text>{" "}
+              ({planAEliminar?.calorias_objetivo} Kcal)? Los registros de
+              comidas ya completados por el atleta no se borrarán.
+            </Text>
+
+            <View style={styles.confirmButtonsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => setDeletePlanModalVisible(false)}
+                disabled={eliminandoPlan}
+              >
+                <Text style={[styles.cancelBtnText, { color: colors.text }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={ejecutarEliminarPlan}
+                disabled={eliminandoPlan}
+              >
+                {eliminandoPlan ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <>
+                    <Ionicons name="trash-outline" size={15} color="#ffffff" />
+                    <Text style={styles.deleteBtnText}>Sí, Retirar</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1411,6 +1829,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 5,
   },
+  btnGuiaHeader: {
+    flex: 0.8,
+  },
   btnHeaderText: { color: "#ffffff", fontSize: 11.5, fontWeight: "bold" },
 
   /* SELECTOR ATLETA */
@@ -1420,11 +1841,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 10,
   },
+  selectorHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+  },
   selectorLabel: {
     fontSize: 9.5,
     fontWeight: "800",
     letterSpacing: 0.8,
-    marginBottom: 6,
+  },
+  btnAyudaLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  btnAyudaLinkText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
   selectTrigger: {
     flexDirection: "row",
@@ -1620,11 +2055,18 @@ const styles = StyleSheet.create({
   rowCedula: { fontSize: 10.5, marginTop: 1 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.65)",
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    alignItems: "center",
+    paddingHorizontal: 18,
   },
-  historialBox: { borderRadius: 18, borderWidth: 1, padding: 16 },
+  historialBox: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    width: "100%",
+    maxWidth: 440,
+  },
   historialItem: { paddingVertical: 8, borderBottomWidth: 1, gap: 2 },
   historialTitle: { fontSize: 12.5, fontWeight: "bold" },
   historialMeta: { fontSize: 11 },
@@ -1668,5 +2110,155 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11.5,
     lineHeight: 16,
+  },
+
+  /* MODAL DE GUÍA / AYUDA */
+  guiaModalCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    maxHeight: "85%",
+    width: "100%",
+    maxWidth: 480,
+  },
+  guiaHeaderGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  guiaIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  guiaSubtitle: {
+    fontSize: 11.5,
+    marginTop: 1,
+  },
+  closeIconBtn: {
+    padding: 6,
+    borderRadius: 8,
+  },
+  guiaBody: {
+    marginTop: 8,
+  },
+  guiaBodyContent: {
+    paddingVertical: 10,
+    gap: 10,
+  },
+  guiaStepItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+  },
+  stepNumberBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 2,
+  },
+  stepNumberText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+  stepTitle: {
+    fontSize: 13,
+    fontWeight: "bold",
+    marginBottom: 2,
+  },
+  stepDesc: {
+    fontSize: 11.5,
+    lineHeight: 16,
+  },
+  modalFooter: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    alignItems: "center",
+  },
+  btnEntendido: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    borderRadius: 10,
+    width: "100%",
+  },
+  btnEntendidoText: {
+    color: "#ffffff",
+    fontSize: 13.5,
+    fontWeight: "bold",
+  },
+
+  /* MODALES DE CONFIRMACIÓN DE ELIMINACIÓN */
+  confirmDialog: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
+    alignItems: "center",
+  },
+  warningIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  confirmTitle: {
+    fontSize: 17,
+    fontWeight: "bold",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+  confirmMessage: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  confirmButtonsRow: {
+    flexDirection: "row",
+    gap: 10,
+    width: "100%",
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  deleteBtn: {
+    flex: 1,
+    backgroundColor: "#dc2626",
+    paddingVertical: 11,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  deleteBtnText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "bold",
   },
 });

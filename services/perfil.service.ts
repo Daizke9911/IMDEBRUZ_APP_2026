@@ -7,12 +7,44 @@ export interface TelefonoInfo {
   completo?: string | null;
 }
 
+export interface AcademiaInfo {
+  institucion?: string | null;
+  nivel_academico?: string | null;
+  grado?: string | null;
+  turno?: string | null;
+}
+
+export interface MorfologicoInfo {
+  tipo_sangre?: string | null;
+  lateralidad?: string | null;
+  talla_zapato?: string | null;
+  talla_mono?: string | null;
+  talla_franela?: string | null;
+  talla_short?: string | null;
+  talla_chaqueta?: string | null;
+  alergico_medicamentos?: boolean | null;
+  especificacion_alergia?: string | null;
+}
+
+export interface FamiliarPerfilItem {
+  id: number;
+  nombre: string;
+  cedula: string;
+  parentesco: string;
+  es_representante_legal: boolean;
+  telefono: string;
+  profesion_oficio?: string | null;
+}
+
 export interface AtletaInfo {
   id: number;
   observaciones?: string | null;
   disciplinas: string[];
   clubes: string[];
   entrenadores: string[];
+  academia?: AcademiaInfo | null;
+  morfologico?: MorfologicoInfo | null;
+  representantes?: FamiliarPerfilItem[];
 }
 
 export interface EntrenadorInfo {
@@ -29,7 +61,9 @@ export interface PerfilData {
   nombre: string;
   apellido: string;
   cedula: string;
+  nombre_nacionalidad?: string | null;
   cedula_completa: string;
+  nacionalidad?: string | null;
   correo: string;
   direccion?: string | null;
   fecha_nacimiento?: string | null;
