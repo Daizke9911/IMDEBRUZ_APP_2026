@@ -12,6 +12,7 @@ import {
   Dimensions,
   Image,
   Keyboard,
+  useWindowDimensions,
 } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -33,6 +34,7 @@ interface CustomHeaderProps {
 function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const topInset = Math.max(insets.top, Platform.OS === "ios" ? 44 : 20);
 
   return (
@@ -100,7 +102,7 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         style={[
           styles.headerSlopeBorder,
           {
-            borderRightWidth: SCREEN_WIDTH,
+            borderRightWidth: windowWidth,
             borderTopColor: colors.border,
           },
         ]}
@@ -110,7 +112,7 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
         style={[
           styles.headerSlopeWedge,
           {
-            borderRightWidth: SCREEN_WIDTH,
+            borderRightWidth: windowWidth,
             borderTopColor: colors.card,
           },
         ]}
@@ -480,7 +482,13 @@ export default function PanelLayout() {
   const handleConfirmLogout = async () => {
     try {
       setIsLoggingOut(true);
-      await SecureStore.deleteItemAsync("userToken");
+
+      if (Platform.OS !== "web") {
+        await SecureStore.deleteItemAsync("userToken");
+      } else {
+        localStorage.removeItem("userToken");
+      }
+
       await AsyncStorage.removeItem("userToken");
       await AsyncStorage.removeItem("rol_activo");
       await AsyncStorage.removeItem("foto_perfil_url");

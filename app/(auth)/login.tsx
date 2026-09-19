@@ -42,6 +42,11 @@ export default function LoginScreen() {
 
   // Verificar si hay token biométrico activo en el teléfono
   const verificarBiometria = async () => {
+    if (Platform.OS === "web") {
+      setSoportaBiometria(false);
+      return;
+    }
+
     const compatible = await BiometriaHelper.esCompatible();
     const tokenBiometrico = await SecureStore.getItemAsync("biometric_token");
     setSoportaBiometria(compatible && Boolean(tokenBiometrico));
@@ -82,7 +87,11 @@ export default function LoginScreen() {
   ) => {
     try {
       if (data.token) {
-        await SecureStore.setItemAsync("userToken", data.token);
+        if (Platform.OS !== "web") {
+          await SecureStore.setItemAsync("userToken", data.token);
+        } else {
+          localStorage.setItem("userToken", data.token);
+        }
         await AsyncStorage.setItem("userToken", data.token);
       }
 
@@ -109,7 +118,13 @@ export default function LoginScreen() {
       await AsyncStorage.setItem("rol_activo", rolSeleccionado);
       setModalRolesVisible(false);
 
-      // Verificaciones para la consulta única de biometría
+      // En entorno Web no se consulta ni se configura biometría
+      if (Platform.OS === "web") {
+        navegarAlDashboard(data, rolSeleccionado);
+        return;
+      }
+
+      // Verificaciones para la consulta única de biometría en móvil
       const yaPreguntado = await AsyncStorage.getItem("biometria_preguntada");
       const esCompatible = await BiometriaHelper.esCompatible();
       const tokenBiometrico = await SecureStore.getItemAsync("biometric_token");
@@ -148,6 +163,8 @@ export default function LoginScreen() {
   };
 
   const handleLoginBiometrico = async () => {
+    if (Platform.OS === "web") return;
+
     const autenticado = await BiometriaHelper.autenticar(
       "Confirma tu huella o rostro para ingresar a IMDEBRUZ",
     );
@@ -242,7 +259,11 @@ export default function LoginScreen() {
       });
 
       if (data.token) {
-        await SecureStore.setItemAsync("userToken", data.token);
+        if (Platform.OS !== "web") {
+          await SecureStore.setItemAsync("userToken", data.token);
+        } else {
+          localStorage.setItem("userToken", data.token);
+        }
         await AsyncStorage.setItem("userToken", data.token);
       }
 
