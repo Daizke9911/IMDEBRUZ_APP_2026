@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -20,8 +20,10 @@ import {
   DashboardNutricionAtleta,
   PlanNutricionalItem,
 } from "@/services/nutricion.service";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import CrearPlanNutricionalModal from "./CrearPlanNutricionalModal";
 import FundamentosNutricionalesModal from "./FundamentosNutricionalesModal";
+import NutricionSkeleton from "./skeleton/NutricionSkeleton";
 
 const formatearFecha = (fechaRaw?: string | null): string => {
   if (!fechaRaw) return "N/A";
@@ -86,13 +88,19 @@ export default function NutricionVista() {
     cargarAtletas();
   }, []);
 
-  const cargarAtletas = async () => {
+  const cargarAtletas = async (silencioso = false) => {
     try {
-      setLoadingAtletas(true);
+      if (!silencioso) setLoadingAtletas(true);
       const data = await NutricionApiService.obtenerAtletas();
       setAtletas(data);
       if (data.length > 0) {
-        seleccionarAtleta(data[0]);
+        if (!atletaSeleccionado) {
+          await seleccionarAtleta(data[0], silencioso);
+        } else {
+          const actual =
+            data.find((a) => a.id === atletaSeleccionado.id) || data[0];
+          await seleccionarAtleta(actual, silencioso);
+        }
       } else {
         setAtletaSeleccionado(null);
         setDashboard(null);
@@ -100,16 +108,19 @@ export default function NutricionVista() {
     } catch {
       notify.error("Error", "No se pudo cargar la nómina de atletas.");
     } finally {
-      setLoadingAtletas(false);
+      if (!silencioso) setLoadingAtletas(false);
     }
   };
 
-  const seleccionarAtleta = async (atl: AtletaNutricionItem) => {
+  const seleccionarAtleta = async (
+    atl: AtletaNutricionItem,
+    silencioso = false,
+  ) => {
     setAtletaSeleccionado(atl);
     setModalSelectorVisible(false);
     setSearchAtletaQuery("");
     try {
-      setLoadingDashboard(true);
+      if (!silencioso) setLoadingDashboard(true);
       const res = await NutricionApiService.obtenerDashboardAtleta(atl.id);
       setDashboard(res);
     } catch {
@@ -118,9 +129,16 @@ export default function NutricionVista() {
         `No se pudo obtener el plan de ${atl.persona.nombre}.`,
       );
     } finally {
-      setLoadingDashboard(false);
+      if (!silencioso) setLoadingDashboard(false);
     }
   };
+
+  // Recarga silenciosa que sincroniza nómina y el dashboard del atleta
+  const recargarSilencioso = useCallback(async () => {
+    await cargarAtletas(true);
+  }, [atletaSeleccionado]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
 
   const atletasFiltrados = useMemo(() => {
     if (!searchAtletaQuery.trim()) return atletas;
@@ -290,17 +308,6 @@ export default function NutricionVista() {
     }
   };
 
-  if (loadingAtletas) {
-    return (
-      <View style={styles.centerBox}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingTxt, { color: colors.subtext }]}>
-          Cargando módulo nutricional...
-        </Text>
-      </View>
-    );
-  }
-
   const plan = dashboard?.plan_activo;
   const totalKcal = plan?.calorias_objetivo || 1;
   const pctProt = plan
@@ -314,638 +321,763 @@ export default function NutricionVista() {
     : 0;
 
   return (
-    <View style={styles.container}>
-      {/* BOTONES DE ACCIÓN DE CABECERA */}
-      <View style={styles.headerBar}>
-        {/* REPORTE PDF */}
-        <TouchableOpacity
-          style={[
-            styles.btnHeader,
-            { backgroundColor: "#dc2626" },
-            !atletaSeleccionado && { opacity: 0.5 },
-          ]}
-          disabled={!atletaSeleccionado}
-          onPress={handleDescargarReportePdf}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="document-text" size={15} color="#ffffff" />
-        </TouchableOpacity>
-
-        {/* NUEVO PLAN */}
-        <TouchableOpacity
-          style={[styles.btnHeader, { backgroundColor: colors.primary }]}
-          onPress={() => setModalCrearVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={16} color="#ffffff" />
-        </TouchableOpacity>
-
-        {/* FUNDAMENTOS CIENTÍFICOS */}
-        <TouchableOpacity
-          style={[
-            styles.btnHeader,
-            {
-              backgroundColor: isDark ? "#082f49" : "#eff6ff",
-              borderColor: isDark ? "#0284c7" : "#bfdbfe",
-              borderWidth: 1,
-            },
-          ]}
-          onPress={() => setModalFundamentosVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name="book-outline"
-            size={15}
-            color={isDark ? "#38bdf8" : "#0284c7"}
-          />
-        </TouchableOpacity>
-
-        {/* HISTORIAL */}
-        <TouchableOpacity
-          style={[
-            styles.btnHeader,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1,
-            },
-          ]}
-          onPress={abrirHistorial}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="time-outline" size={15} color={colors.text} />
-          <Text style={[styles.btnHeaderText, { color: colors.text }]}>
-            Historial
-          </Text>
-        </TouchableOpacity>
-
-        {/* BOTÓN GUÍA DE USO */}
-        <TouchableOpacity
-          style={[
-            styles.btnHeader,
-            styles.btnGuiaHeader,
-            {
-              backgroundColor: colors.primarySoft,
-              borderColor: colors.border,
-              borderWidth: 1,
-            },
-          ]}
-          onPress={() => setModalGuiaVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name="help-circle-outline"
-            size={16}
-            color={colors.primary}
-          />
-        </TouchableOpacity>
-      </View>
-
-      {/* SELECTOR DE ATLETA */}
-      <View
-        style={[
-          styles.selectorCard,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.selectorHeaderRow}>
-          <Text style={[styles.selectorLabel, { color: colors.subtext }]}>
-            ATLETA A GESTIONAR
-          </Text>
-          <TouchableOpacity
-            style={styles.btnAyudaLink}
-            onPress={() => setModalGuiaVisible(true)}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name="information-circle-outline"
-              size={13}
-              color={colors.primary}
-            />
-            <Text style={[styles.btnAyudaLinkText, { color: colors.primary }]}>
-              ¿Cómo funciona?
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {atletas.length === 0 ? (
-          <View
-            style={[
-              styles.emptyRosterBanner,
-              { backgroundColor: colors.inputBg, borderColor: colors.border },
-            ]}
-          >
-            <Ionicons name="people-outline" size={20} color={colors.subtext} />
-            <Text style={[styles.emptyRosterText, { color: colors.subtext }]}>
-              No tienes atletas vinculados a tu cargo. Inscríbelos en tu club o
-              regístralos en la nómina para gestionar sus planes.
-            </Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[
-              styles.selectTrigger,
-              { backgroundColor: colors.inputBg, borderColor: colors.border },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => setModalSelectorVisible(true)}
-          >
-            <View style={styles.selectLeftGroup}>
-              <View
-                style={[
-                  styles.selectAvatar,
-                  { backgroundColor: colors.primarySoft },
-                ]}
-              >
-                <Ionicons name="person" size={16} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.selectAthleteName, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {atletaSeleccionado
-                    ? `${atletaSeleccionado.persona.nombre} ${atletaSeleccionado.persona.apellido}`
-                    : "Selecciona un atleta..."}
-                </Text>
-                <Text
-                  style={[styles.selectAthleteSub, { color: colors.subtext }]}
-                >
-                  {atletaSeleccionado?.persona.cedula
-                    ? `CI: ${atletaSeleccionado.persona.cedula}`
-                    : "Menor sin documento"}
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-down" size={18} color={colors.subtext} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* CONTENIDO PRINCIPAL */}
-      {loadingDashboard ? (
-        <View style={styles.centerBoxSmall}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={[styles.loadingSub, { color: colors.subtext }]}>
-            Actualizando expediente...
-          </Text>
-        </View>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
+      {loadingAtletas ? (
+        <NutricionSkeleton />
       ) : (
-        <ScrollView
-          style={styles.dashboardScroll}
-          contentContainerStyle={styles.dashboardContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* SECCIÓN 1: META DIARIA / PLAN ACTIVO */}
-          {plan ? (
-            <View
+        <>
+          {/* BOTONES DE ACCIÓN DE CABECERA */}
+          <View style={styles.headerBar}>
+            {/* REPORTE PDF */}
+            <TouchableOpacity
               style={[
-                styles.planCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                styles.btnHeader,
+                { backgroundColor: "#dc2626" },
+                !atletaSeleccionado && { opacity: 0.5 },
               ]}
+              disabled={!atletaSeleccionado}
+              onPress={handleDescargarReportePdf}
+              activeOpacity={0.8}
             >
-              <View style={styles.planCardHeader}>
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={[
-                      styles.tagBadge,
-                      { backgroundColor: colors.primarySoft },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.tagBadgeText, { color: colors.primary }]}
-                    >
-                      PLAN ACTIVO • {plan.tipo_dieta.toUpperCase()}
-                    </Text>
-                  </View>
-                  <Text style={[styles.planTitle, { color: colors.text }]}>
-                    {plan.titulo_plan}
-                  </Text>
-                  <Text style={[styles.planFinTxt, { color: colors.subtext }]}>
-                    Vigencia: {formatearFecha(plan.fecha_inicio)} al{" "}
-                    {formatearFecha(plan.fecha_fin)}
-                  </Text>
-                </View>
+              <Ionicons name="document-text" size={15} color="#ffffff" />
+            </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[
-                    styles.deletePlanBtn,
-                    { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
-                  ]}
-                  onPress={() => abrirModalEliminarPlan(plan)}
-                >
-                  <Ionicons name="trash-outline" size={15} color="#dc2626" />
-                </TouchableOpacity>
-              </View>
+            {/* NUEVO PLAN */}
+            <TouchableOpacity
+              style={[styles.btnHeader, { backgroundColor: colors.primary }]}
+              onPress={() => setModalCrearVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="add" size={16} color="#ffffff" />
+            </TouchableOpacity>
 
-              {/* CALORÍAS */}
-              <View style={styles.caloriesBanner}>
-                <Text style={[styles.caloriesBigNum, { color: colors.text }]}>
-                  {plan.calorias_objetivo.toLocaleString()}{" "}
-                  <Text style={styles.caloriesUnit}>kcal/día</Text>
-                </Text>
-              </View>
-
-              {/* BARRAS DE PROGRESO DE MACROS */}
-              <View style={styles.macrosProgressContainer}>
-                {/* PROTEÍNAS */}
-                <View style={styles.macroProgressItem}>
-                  <View style={styles.macroLabelRow}>
-                    <View style={styles.macroDotTitle}>
-                      <View
-                        style={[
-                          styles.macroMiniDot,
-                          { backgroundColor: "#ef4444" },
-                        ]}
-                      />
-                      <Text
-                        style={[styles.macroItemLabel, { color: colors.text }]}
-                      >
-                        Proteínas
-                      </Text>
-                    </View>
-                    <Text
-                      style={[styles.macroItemValue, { color: colors.text }]}
-                    >
-                      {plan.proteinas_g}g{" "}
-                      <Text
-                        style={{ color: colors.subtext, fontWeight: "normal" }}
-                      >
-                        ({pctProt}%)
-                      </Text>
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.progressBarTrack,
-                      { backgroundColor: colors.inputBg },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        {
-                          width: `${Math.min(pctProt, 100)}%`,
-                          backgroundColor: "#ef4444",
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-
-                {/* CARBOHIDRATOS */}
-                <View style={styles.macroProgressItem}>
-                  <View style={styles.macroLabelRow}>
-                    <View style={styles.macroDotTitle}>
-                      <View
-                        style={[
-                          styles.macroMiniDot,
-                          { backgroundColor: "#f59e0b" },
-                        ]}
-                      />
-                      <Text
-                        style={[styles.macroItemLabel, { color: colors.text }]}
-                      >
-                        Carbohidratos
-                      </Text>
-                    </View>
-                    <Text
-                      style={[styles.macroItemValue, { color: colors.text }]}
-                    >
-                      {plan.carbohidratos_g}g{" "}
-                      <Text
-                        style={{ color: colors.subtext, fontWeight: "normal" }}
-                      >
-                        ({pctCarbs}%)
-                      </Text>
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.progressBarTrack,
-                      { backgroundColor: colors.inputBg },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        {
-                          width: `${Math.min(pctCarbs, 100)}%`,
-                          backgroundColor: "#f59e0b",
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-
-                {/* GRASAS */}
-                <View style={styles.macroProgressItem}>
-                  <View style={styles.macroLabelRow}>
-                    <View style={styles.macroDotTitle}>
-                      <View
-                        style={[
-                          styles.macroMiniDot,
-                          { backgroundColor: "#3b82f6" },
-                        ]}
-                      />
-                      <Text
-                        style={[styles.macroItemLabel, { color: colors.text }]}
-                      >
-                        Grasas
-                      </Text>
-                    </View>
-                    <Text
-                      style={[styles.macroItemValue, { color: colors.text }]}
-                    >
-                      {plan.grasas_g}g{" "}
-                      <Text
-                        style={{ color: colors.subtext, fontWeight: "normal" }}
-                      >
-                        ({pctGrasa}%)
-                      </Text>
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.progressBarTrack,
-                      { backgroundColor: colors.inputBg },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        {
-                          width: `${Math.min(pctGrasa, 100)}%`,
-                          backgroundColor: "#3b82f6",
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              </View>
-            </View>
-          ) : (
-            <View
+            {/* FUNDAMENTOS CIENTÍFICOS */}
+            <TouchableOpacity
               style={[
-                styles.emptyCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                styles.btnHeader,
+                {
+                  backgroundColor: isDark ? "#082f49" : "#eff6ff",
+                  borderColor: isDark ? "#0284c7" : "#bfdbfe",
+                  borderWidth: 1,
+                },
               ]}
+              onPress={() => setModalFundamentosVisible(true)}
+              activeOpacity={0.8}
             >
               <Ionicons
-                name="restaurant-outline"
-                size={38}
-                color={colors.subtext}
+                name="book-outline"
+                size={15}
+                color={isDark ? "#38bdf8" : "#0284c7"}
               />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                Sin Plan Activo
-              </Text>
-              <Text style={[styles.emptySub, { color: colors.subtext }]}>
-                {atletaSeleccionado?.persona.nombre} no tiene un plan calórico
-                en curso. Presiona "Nuevo Plan" para asignarlo.
-              </Text>
-            </View>
-          )}
+            </TouchableOpacity>
 
-          {/* SECCIÓN 2: EVOLUCIÓN FÍSICA / ANTROPOMETRÍA */}
+            {/* HISTORIAL */}
+            <TouchableOpacity
+              style={[
+                styles.btnHeader,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+              onPress={abrirHistorial}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="time-outline" size={15} color={colors.text} />
+              <Text style={[styles.btnHeaderText, { color: colors.text }]}>
+                Historial
+              </Text>
+            </TouchableOpacity>
+
+            {/* BOTÓN GUÍA DE USO */}
+            <TouchableOpacity
+              style={[
+                styles.btnHeader,
+                styles.btnGuiaHeader,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+              onPress={() => setModalGuiaVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="help-circle-outline"
+                size={16}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* SELECTOR DE ATLETA */}
           <View
             style={[
-              styles.sectionCard,
+              styles.selectorCard,
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            <View style={styles.sectionCardHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionCardTitle, { color: colors.text }]}>
-                  Evolución Física
-                </Text>
-                <Text
-                  style={[
-                    styles.sectionCardSubtitle,
-                    { color: colors.subtext },
-                  ]}
-                >
-                  Historial de medidas y pliegues
-                </Text>
-              </View>
+            <View style={styles.selectorHeaderRow}>
+              <Text style={[styles.selectorLabel, { color: colors.subtext }]}>
+                ATLETA A GESTIONAR
+              </Text>
               <TouchableOpacity
-                style={[
-                  styles.btnNuevaEval,
-                  { backgroundColor: colors.primary },
-                ]}
-                onPress={() => setModalNuevaEvalVisible(true)}
+                style={styles.btnAyudaLink}
+                onPress={() => setModalGuiaVisible(true)}
+                activeOpacity={0.7}
               >
-                <Ionicons name="add" size={15} color="#ffffff" />
-                <Text style={styles.btnNuevaEvalText}>Medición</Text>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={13}
+                  color={colors.primary}
+                />
+                <Text
+                  style={[styles.btnAyudaLinkText, { color: colors.primary }]}
+                >
+                  ¿Cómo funciona?
+                </Text>
               </TouchableOpacity>
             </View>
 
-            {/* TABLA / LISTA DE MEDIDAS */}
-            {!dashboard?.historial_medidas ||
-            dashboard.historial_medidas.length === 0 ? (
-              <View style={styles.emptyMedidasBox}>
+            {atletas.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyRosterBanner,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
                 <Ionicons
-                  name="fitness-outline"
-                  size={28}
+                  name="people-outline"
+                  size={20}
                   color={colors.subtext}
                 />
                 <Text
-                  style={[styles.emptyMedidasTxt, { color: colors.subtext }]}
+                  style={[styles.emptyRosterText, { color: colors.subtext }]}
                 >
-                  Sin evaluaciones físicas registradas
+                  No tienes atletas vinculados a tu cargo. Inscríbelos en tu
+                  club o regístralos en la nómina para gestionar sus planes.
                 </Text>
               </View>
             ) : (
-              <View style={styles.evaluacionesList}>
-                {dashboard.historial_medidas.map((medida, idx) => (
+              <TouchableOpacity
+                style={[
+                  styles.selectTrigger,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+                activeOpacity={0.8}
+                onPress={() => setModalSelectorVisible(true)}
+              >
+                <View style={styles.selectLeftGroup}>
                   <View
-                    key={medida.id}
                     style={[
-                      styles.evalRow,
-                      {
-                        backgroundColor: colors.inputBg,
-                        borderColor: colors.border,
-                      },
+                      styles.selectAvatar,
+                      { backgroundColor: colors.primarySoft },
                     ]}
                   >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.evalFecha, { color: colors.text }]}>
-                        {formatearFecha(medida.fecha_evaluacion)}{" "}
-                        {idx === 0 && (
-                          <Text
-                            style={{
-                              color: colors.primary,
-                              fontWeight: "bold",
-                            }}
-                          >
-                            • Última
-                          </Text>
-                        )}
-                      </Text>
-                      <Text
-                        style={[styles.evalValues, { color: colors.subtext }]}
-                      >
-                        Peso:{" "}
-                        <Text
-                          style={{ color: colors.text, fontWeight: "bold" }}
-                        >
-                          {medida.peso_kg} kg
-                        </Text>{" "}
-                        | Estatura:{" "}
-                        <Text
-                          style={{ color: colors.text, fontWeight: "bold" }}
-                        >
-                          {medida.estatura_cm} cm
-                        </Text>
-                      </Text>
-                    </View>
-
-                    {medida.porcentaje_grasa ? (
-                      <View
-                        style={[
-                          styles.grasaBadge,
-                          { backgroundColor: isDark ? "#064e3b" : "#dcfce7" },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.grasaBadgeTxt, { color: "#16a34a" }]}
-                        >
-                          {medida.porcentaje_grasa}%
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    {/* BOTONES VER DETALLE Y ELIMINAR */}
-                    <View style={styles.evalActions}>
-                      <TouchableOpacity
-                        style={[
-                          styles.iconBtnAction,
-                          { backgroundColor: colors.card },
-                        ]}
-                        onPress={() => {
-                          setEvalDetalle(medida);
-                          setModalEvalDetalleVisible(true);
-                        }}
-                      >
-                        <Ionicons
-                          name="eye-outline"
-                          size={15}
-                          color={colors.primary}
-                        />
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[
-                          styles.iconBtnAction,
-                          { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
-                        ]}
-                        onPress={() => abrirModalEliminarEvaluacion(medida)}
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={15}
-                          color="#dc2626"
-                        />
-                      </TouchableOpacity>
-                    </View>
+                    <Ionicons name="person" size={16} color={colors.primary} />
                   </View>
-                ))}
-              </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[styles.selectAthleteName, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
+                      {atletaSeleccionado
+                        ? `${atletaSeleccionado.persona.nombre} ${atletaSeleccionado.persona.apellido}`
+                        : "Selecciona un atleta..."}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.selectAthleteSub,
+                        { color: colors.subtext },
+                      ]}
+                    >
+                      {atletaSeleccionado?.persona.cedula
+                        ? `CI: ${atletaSeleccionado.persona.cedula}`
+                        : "Menor sin documento"}
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons
+                  name="chevron-down"
+                  size={18}
+                  color={colors.subtext}
+                />
+              </TouchableOpacity>
             )}
           </View>
 
-          {/* SECCIÓN 3: MONITOREO DE ADHERENCIA (ÚLTIMOS 7 DÍAS) */}
-          <View
-            style={[
-              styles.sectionCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View style={{ marginBottom: 10 }}>
-              <Text style={[styles.sectionCardTitle, { color: colors.text }]}>
-                Monitoreo de Adherencia (7 días)
-              </Text>
-              <Text
-                style={[styles.sectionCardSubtitle, { color: colors.subtext }]}
-              >
-                Calorías consumidas vs meta diaria
-              </Text>
-            </View>
-
-            <View style={styles.diasRow}>
-              {(dashboard?.cumplimiento_semanal || []).map((diaItem, idx) => {
-                const visual = getCumplimientoVisual(diaItem.estado);
-                return (
-                  <View key={idx} style={styles.diaCol}>
-                    <Text style={[styles.diaLbl, { color: colors.subtext }]}>
-                      {diaItem.dia}
-                    </Text>
-                    <View
-                      style={[styles.diaPill, { backgroundColor: visual.bg }]}
-                    >
-                      <Text
-                        style={[styles.diaPercent, { color: visual.color }]}
-                      >
-                        {diaItem.estado === "sin_plan"
-                          ? "--"
-                          : `${diaItem.porcentaje}%`}
-                      </Text>
-                    </View>
-                    <Text style={[styles.diaFecha, { color: colors.subtext }]}>
-                      {diaItem.fecha}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* SECCIÓN 4: PERIODIZACIÓN (PLANES EN COLA) */}
-          {dashboard?.planes_en_cola && dashboard.planes_en_cola.length > 0 && (
-            <View
-              style={[
-                styles.sectionCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.sectionCardTitle,
-                  { color: colors.text, marginBottom: 8 },
-                ]}
-              >
-                Próximos en Cola ({dashboard.planes_en_cola.length})
-              </Text>
-              {dashboard.planes_en_cola.map((p) => (
+          {/* CONTENIDO PRINCIPAL: DASHBOARD O SKELETON */}
+          {loadingDashboard ? (
+            <NutricionSkeleton soloDashboard />
+          ) : (
+            <View style={styles.dashboardContent}>
+              {/* SECCIÓN 1: META DIARIA / PLAN ACTIVO */}
+              {plan ? (
                 <View
-                  key={p.id}
                   style={[
-                    styles.colaItem,
+                    styles.planCard,
                     {
-                      backgroundColor: colors.inputBg,
+                      backgroundColor: colors.card,
                       borderColor: colors.border,
                     },
                   ]}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.colaTitle, { color: colors.text }]}>
-                      {p.titulo_plan}
+                  <View style={styles.planCardHeader}>
+                    <View style={{ flex: 1 }}>
+                      <View
+                        style={[
+                          styles.tagBadge,
+                          { backgroundColor: colors.primarySoft },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.tagBadgeText,
+                            { color: colors.primary },
+                          ]}
+                        >
+                          PLAN ACTIVO • {plan.tipo_dieta.toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={[styles.planTitle, { color: colors.text }]}>
+                        {plan.titulo_plan}
+                      </Text>
+                      <Text
+                        style={[styles.planFinTxt, { color: colors.subtext }]}
+                      >
+                        Vigencia: {formatearFecha(plan.fecha_inicio)} al{" "}
+                        {formatearFecha(plan.fecha_fin)}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.deletePlanBtn,
+                        { backgroundColor: isDark ? "#450a0a" : "#fee2e2" },
+                      ]}
+                      onPress={() => abrirModalEliminarPlan(plan)}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={15}
+                        color="#dc2626"
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* CALORÍAS */}
+                  <View style={styles.caloriesBanner}>
+                    <Text
+                      style={[styles.caloriesBigNum, { color: colors.text }]}
+                    >
+                      {plan.calorias_objetivo.toLocaleString()}{" "}
+                      <Text style={styles.caloriesUnit}>kcal/día</Text>
                     </Text>
-                    <Text style={[styles.colaMeta, { color: colors.subtext }]}>
-                      Inicia: {formatearFecha(p.fecha_inicio)} •{" "}
-                      {p.calorias_objetivo} Kcal ({p.tipo_dieta})
+                  </View>
+
+                  {/* BARRAS DE PROGRESO DE MACROS */}
+                  <View style={styles.macrosProgressContainer}>
+                    {/* PROTEÍNAS */}
+                    <View style={styles.macroProgressItem}>
+                      <View style={styles.macroLabelRow}>
+                        <View style={styles.macroDotTitle}>
+                          <View
+                            style={[
+                              styles.macroMiniDot,
+                              { backgroundColor: "#ef4444" },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.macroItemLabel,
+                              { color: colors.text },
+                            ]}
+                          >
+                            Proteínas
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.macroItemValue,
+                            { color: colors.text },
+                          ]}
+                        >
+                          {plan.proteinas_g}g{" "}
+                          <Text
+                            style={{
+                              color: colors.subtext,
+                              fontWeight: "normal",
+                            }}
+                          >
+                            ({pctProt}%)
+                          </Text>
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.progressBarTrack,
+                          { backgroundColor: colors.inputBg },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.progressBarFill,
+                            {
+                              width: `${Math.min(pctProt, 100)}%`,
+                              backgroundColor: "#ef4444",
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+
+                    {/* CARBOHIDRATOS */}
+                    <View style={styles.macroProgressItem}>
+                      <View style={styles.macroLabelRow}>
+                        <View style={styles.macroDotTitle}>
+                          <View
+                            style={[
+                              styles.macroMiniDot,
+                              { backgroundColor: "#f59e0b" },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.macroItemLabel,
+                              { color: colors.text },
+                            ]}
+                          >
+                            Carbohidratos
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.macroItemValue,
+                            { color: colors.text },
+                          ]}
+                        >
+                          {plan.carbohidratos_g}g{" "}
+                          <Text
+                            style={{
+                              color: colors.subtext,
+                              fontWeight: "normal",
+                            }}
+                          >
+                            ({pctCarbs}%)
+                          </Text>
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.progressBarTrack,
+                          { backgroundColor: colors.inputBg },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.progressBarFill,
+                            {
+                              width: `${Math.min(pctCarbs, 100)}%`,
+                              backgroundColor: "#f59e0b",
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+
+                    {/* GRASAS */}
+                    <View style={styles.macroProgressItem}>
+                      <View style={styles.macroLabelRow}>
+                        <View style={styles.macroDotTitle}>
+                          <View
+                            style={[
+                              styles.macroMiniDot,
+                              { backgroundColor: "#3b82f6" },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.macroItemLabel,
+                              { color: colors.text },
+                            ]}
+                          >
+                            Grasas
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.macroItemValue,
+                            { color: colors.text },
+                          ]}
+                        >
+                          {plan.grasas_g}g{" "}
+                          <Text
+                            style={{
+                              color: colors.subtext,
+                              fontWeight: "normal",
+                            }}
+                          >
+                            ({pctGrasa}%)
+                          </Text>
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.progressBarTrack,
+                          { backgroundColor: colors.inputBg },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.progressBarFill,
+                            {
+                              width: `${Math.min(pctGrasa, 100)}%`,
+                              backgroundColor: "#3b82f6",
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.emptyCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="restaurant-outline"
+                    size={38}
+                    color={colors.subtext}
+                  />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                    Sin Plan Activo
+                  </Text>
+                  <Text style={[styles.emptySub, { color: colors.subtext }]}>
+                    {atletaSeleccionado?.persona.nombre} no tiene un plan
+                    calórico en curso. Presiona "Nuevo Plan" para asignarlo.
+                  </Text>
+                </View>
+              )}
+
+              {/* SECCIÓN 2: EVOLUCIÓN FÍSICA / ANTROPOMETRÍA */}
+              <View
+                style={[
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.sectionCardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[styles.sectionCardTitle, { color: colors.text }]}
+                    >
+                      Evolución Física
+                    </Text>
+                    <Text
+                      style={[
+                        styles.sectionCardSubtitle,
+                        { color: colors.subtext },
+                      ]}
+                    >
+                      Historial de medidas y pliegues
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => abrirModalEliminarPlan(p)}
-                    style={styles.deletePlanBtn}
+                    style={[
+                      styles.btnNuevaEval,
+                      { backgroundColor: colors.primary },
+                    ]}
+                    onPress={() => setModalNuevaEvalVisible(true)}
                   >
-                    <Ionicons name="trash-outline" size={15} color="#dc2626" />
+                    <Ionicons name="add" size={15} color="#ffffff" />
+                    <Text style={styles.btnNuevaEvalText}>Medición</Text>
                   </TouchableOpacity>
                 </View>
-              ))}
+
+                {/* TABLA / LISTA DE MEDIDAS */}
+                {!dashboard?.historial_medidas ||
+                dashboard.historial_medidas.length === 0 ? (
+                  <View style={styles.emptyMedidasBox}>
+                    <Ionicons
+                      name="fitness-outline"
+                      size={28}
+                      color={colors.subtext}
+                    />
+                    <Text
+                      style={[
+                        styles.emptyMedidasTxt,
+                        { color: colors.subtext },
+                      ]}
+                    >
+                      Sin evaluaciones físicas registradas
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.evaluacionesList}>
+                    {dashboard.historial_medidas.map((medida, idx) => (
+                      <View
+                        key={medida.id}
+                        style={[
+                          styles.evalRow,
+                          {
+                            backgroundColor: colors.inputBg,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[styles.evalFecha, { color: colors.text }]}
+                          >
+                            {formatearFecha(medida.fecha_evaluacion)}{" "}
+                            {idx === 0 && (
+                              <Text
+                                style={{
+                                  color: colors.primary,
+                                  fontWeight: "bold",
+                                }}
+                              >
+                                • Última
+                              </Text>
+                            )}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.evalValues,
+                              { color: colors.subtext },
+                            ]}
+                          >
+                            Peso:{" "}
+                            <Text
+                              style={{
+                                color: colors.text,
+                                fontWeight: "bold",
+                              }}
+                            >
+                              {medida.peso_kg} kg
+                            </Text>{" "}
+                            | Estatura:{" "}
+                            <Text
+                              style={{
+                                color: colors.text,
+                                fontWeight: "bold",
+                              }}
+                            >
+                              {medida.estatura_cm} cm
+                            </Text>
+                          </Text>
+                        </View>
+
+                        {medida.porcentaje_grasa ? (
+                          <View
+                            style={[
+                              styles.grasaBadge,
+                              {
+                                backgroundColor: isDark ? "#064e3b" : "#dcfce7",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.grasaBadgeTxt,
+                                { color: "#16a34a" },
+                              ]}
+                            >
+                              {medida.porcentaje_grasa}%
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {/* BOTONES VER DETALLE Y ELIMINAR */}
+                        <View style={styles.evalActions}>
+                          <TouchableOpacity
+                            style={[
+                              styles.iconBtnAction,
+                              { backgroundColor: colors.card },
+                            ]}
+                            onPress={() => {
+                              setEvalDetalle(medida);
+                              setModalEvalDetalleVisible(true);
+                            }}
+                          >
+                            <Ionicons
+                              name="eye-outline"
+                              size={15}
+                              color={colors.primary}
+                            />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.iconBtnAction,
+                              {
+                                backgroundColor: isDark ? "#450a0a" : "#fee2e2",
+                              },
+                            ]}
+                            onPress={() => abrirModalEliminarEvaluacion(medida)}
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={15}
+                              color="#dc2626"
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              {/* SECCIÓN 3: MONITOREO DE ADHERENCIA (ÚLTIMOS 7 DÍAS) */}
+              <View
+                style={[
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={{ marginBottom: 10 }}>
+                  <Text
+                    style={[styles.sectionCardTitle, { color: colors.text }]}
+                  >
+                    Monitoreo de Adherencia (7 días)
+                  </Text>
+                  <Text
+                    style={[
+                      styles.sectionCardSubtitle,
+                      { color: colors.subtext },
+                    ]}
+                  >
+                    Calorías consumidas vs meta diaria
+                  </Text>
+                </View>
+
+                <View style={styles.diasRow}>
+                  {(dashboard?.cumplimiento_semanal || []).map(
+                    (diaItem, idx) => {
+                      const visual = getCumplimientoVisual(diaItem.estado);
+                      return (
+                        <View key={idx} style={styles.diaCol}>
+                          <Text
+                            style={[styles.diaLbl, { color: colors.subtext }]}
+                          >
+                            {diaItem.dia}
+                          </Text>
+                          <View
+                            style={[
+                              styles.diaPill,
+                              { backgroundColor: visual.bg },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.diaPercent,
+                                { color: visual.color },
+                              ]}
+                            >
+                              {diaItem.estado === "sin_plan"
+                                ? "--"
+                                : `${diaItem.porcentaje}%`}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[styles.diaFecha, { color: colors.subtext }]}
+                          >
+                            {diaItem.fecha}
+                          </Text>
+                        </View>
+                      );
+                    },
+                  )}
+                </View>
+              </View>
+
+              {/* SECCIÓN 4: PERIODIZACIÓN (PLANES EN COLA) */}
+              {dashboard?.planes_en_cola &&
+                dashboard.planes_en_cola.length > 0 && (
+                  <View
+                    style={[
+                      styles.sectionCard,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.sectionCardTitle,
+                        { color: colors.text, marginBottom: 8 },
+                      ]}
+                    >
+                      Próximos en Cola ({dashboard.planes_en_cola.length})
+                    </Text>
+                    {dashboard.planes_en_cola.map((p) => (
+                      <View
+                        key={p.id}
+                        style={[
+                          styles.colaItem,
+                          {
+                            backgroundColor: colors.inputBg,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[styles.colaTitle, { color: colors.text }]}
+                          >
+                            {p.titulo_plan}
+                          </Text>
+                          <Text
+                            style={[styles.colaMeta, { color: colors.subtext }]}
+                          >
+                            Inicia: {formatearFecha(p.fecha_inicio)} •{" "}
+                            {p.calorias_objetivo} Kcal ({p.tipo_dieta})
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => abrirModalEliminarPlan(p)}
+                          style={styles.deletePlanBtn}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={15}
+                            color="#dc2626"
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                )}
             </View>
           )}
-        </ScrollView>
+        </>
       )}
 
       {/* ================= MODALES ================= */}
@@ -979,7 +1111,10 @@ export default function NutricionVista() {
             <View
               style={[
                 styles.searchBox,
-                { backgroundColor: colors.inputBg, borderColor: colors.border },
+                {
+                  backgroundColor: colors.inputBg,
+                  borderColor: colors.border,
+                },
               ]}
             >
               <Ionicons
@@ -1388,7 +1523,9 @@ export default function NutricionVista() {
                   <View
                     style={[
                       styles.grasaBanner,
-                      { backgroundColor: isDark ? "#064e3b" : "#dcfce7" },
+                      {
+                        backgroundColor: isDark ? "#064e3b" : "#dcfce7",
+                      },
                     ]}
                   >
                     <Text style={{ color: "#16a34a", fontWeight: "bold" }}>
@@ -1444,7 +1581,6 @@ export default function NutricionVista() {
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            {/* CABECERA GUÍA */}
             <View
               style={[styles.modalHeader, { borderBottomColor: colors.border }]}
             >
@@ -1479,7 +1615,6 @@ export default function NutricionVista() {
               </TouchableOpacity>
             </View>
 
-            {/* CONTENIDO DE PASOS */}
             <ScrollView
               style={styles.guiaBody}
               contentContainerStyle={styles.guiaBodyContent}
@@ -1807,16 +1942,13 @@ export default function NutricionVista() {
           </View>
         </View>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, width: "100%" },
-  centerBox: { paddingVertical: 60, alignItems: "center" },
-  centerBoxSmall: { paddingVertical: 25, alignItems: "center", gap: 6 },
-  loadingTxt: { fontSize: 13, marginTop: 10 },
-  loadingSub: { fontSize: 12 },
+  scrollContent: { paddingBottom: 35 },
 
   /* BOTONES DE CABECERA */
   headerBar: { flexDirection: "row", gap: 6, marginBottom: 10 },
@@ -1885,8 +2017,7 @@ const styles = StyleSheet.create({
   selectAthleteName: { fontSize: 13, fontWeight: "bold" },
   selectAthleteSub: { fontSize: 10.5, marginTop: 1 },
 
-  dashboardScroll: { flex: 1 },
-  dashboardContent: { gap: 12, paddingBottom: 25 },
+  dashboardContent: { gap: 12 },
 
   /* PLAN CARD */
   planCard: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 10 },

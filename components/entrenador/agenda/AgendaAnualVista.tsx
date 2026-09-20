@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -17,8 +17,10 @@ import {
   Actividad,
   DetalleActividadData,
 } from "@/services/agenda.service";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import TomarAsistenciaModal from "@/components/entrenador/agenda/TomarAsistenciaModal";
 import EstadisticasAgendaVista from "@/components/entrenador/agenda/EstadisticasAgendaVista";
+import AgendaSkeleton from "./skeleton/AgendaSkeleton";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -98,6 +100,23 @@ export default function AgendaAnualView() {
     }
   };
 
+  // Recarga silenciosa para Pull-to-Refresh
+  const recargarSilencioso = useCallback(async () => {
+    try {
+      const vigente = await AgendaService.getAgendaVigente();
+      setAgendaVigente(vigente);
+
+      if (vigente) {
+        const calData = await AgendaService.getCalendario(vigente.id);
+        setActividades(calData.actividades || []);
+      }
+    } catch (error) {
+      console.error("Error al refrescar agenda anual:", error);
+    }
+  }, []);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
+
   const centrarMes = (mesId: number, animated = true) => {
     const layout = tabLayouts.current[mesId];
     if (layout && mesesScrollRef.current) {
@@ -176,42 +195,53 @@ export default function AgendaAnualView() {
   });
 
   if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.subtext }]}>
-          Cargando cronograma anual...
-        </Text>
-      </View>
-    );
+    return <AgendaSkeleton />;
   }
 
   if (!agendaVigente) {
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.emptyScrollContainer}
+        refreshControl={refreshControl}
       >
         <View
-          style={[styles.emptyIconCircle, { backgroundColor: colors.inputBg }]}
+          style={[
+            styles.emptyCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
         >
-          <Ionicons name="calendar-outline" size={38} color={colors.subtext} />
+          <View
+            style={[
+              styles.emptyIconCircle,
+              { backgroundColor: colors.inputBg },
+            ]}
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={38}
+              color={colors.subtext}
+            />
+          </View>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Sin Planificación Oficial
+          </Text>
+          <Text style={[styles.emptyDesc, { color: colors.subtext }]}>
+            No se encontró una agenda anual publicada para este periodo
+            institucional.
+          </Text>
         </View>
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Sin Planificación Oficial
-        </Text>
-        <Text style={[styles.emptyDesc, { color: colors.subtext }]}>
-          No se encontró una agenda anual publicada para este periodo
-          institucional.
-        </Text>
-      </View>
+      </ScrollView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       {/* TARJETA CABECERA CON BOTÓN DE ESTADÍSTICAS */}
       <View
         style={[
@@ -977,7 +1007,7 @@ export default function AgendaAnualView() {
           cargarAgenda();
         }}
       />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -985,15 +1015,12 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
   },
-  centerContainer: {
-    paddingVertical: 55,
-    alignItems: "center",
-    justifyContent: "center",
+  scrollContent: {
+    paddingBottom: 40,
   },
-  loadingText: {
-    fontSize: 13,
-    marginTop: 12,
-    fontWeight: "500",
+  emptyScrollContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   heroCard: {
     padding: 16,

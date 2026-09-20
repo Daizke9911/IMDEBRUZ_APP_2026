@@ -23,6 +23,7 @@ import {
   PerfilService,
   PrefijoOption,
 } from "@/services/perfil.service";
+import PerfilSkeleton from "./skeleton/PerfilSkeleton";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -228,12 +229,15 @@ export default function PerfilScreen() {
 
   if (loading) {
     return (
-      <LinearGradient
-        colors={colors.screenGradient}
-        style={styles.centerContainer}
-      >
+      <LinearGradient colors={colors.screenGradient} style={styles.container}>
         <BackgroundWatermark opacity={isDark ? 0.03 : 0.06} />
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <PerfilSkeleton />
+        </ScrollView>
       </LinearGradient>
     );
   }
@@ -713,7 +717,6 @@ export default function PerfilScreen() {
               </>
             )}
 
-            {/* SECCIÓN PARA ENTRENADOR */}
             {esEntrenador && perfil?.entrenador && (
               <>
                 <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
@@ -1175,11 +1178,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     position: "relative",
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
   },
   scrollArea: {
     flex: 1,

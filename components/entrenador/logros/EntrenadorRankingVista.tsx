@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
   Image,
 } from "react-native";
@@ -15,6 +14,8 @@ import {
   RankingClub,
 } from "@/services/ranking.service";
 import { useTheme } from "@/context/ThemeContext";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import EntrenadorRankingSkeleton from "./skeleton/EntrenadorRankingSkeleton";
 
 type TipoRanking =
   | "atletas_global"
@@ -47,9 +48,9 @@ export default function EntrenadorRankingVista() {
   }, []);
 
   // Cargar datos según la pestaña y el año seleccionado
-  const fetchRankingData = async () => {
+  const fetchRankingData = async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const anioFiltro = anioSeleccionado || undefined;
 
       if (tipoActivo === "mis_atletas") {
@@ -68,13 +69,20 @@ export default function EntrenadorRankingVista() {
     } catch (err) {
       console.error("Error cargando ranking:", err);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchRankingData();
   }, [tipoActivo, anioSeleccionado]);
+
+  // Recarga silenciosa en segundo plano para el Pull-to-Refresh
+  const recargarSilencioso = useCallback(async () => {
+    await fetchRankingData(true);
+  }, [tipoActivo, anioSeleccionado]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
 
   // Medallas para el podio (Top 3)
   const getMedalColor = (posicion: number) => {
@@ -86,8 +94,17 @@ export default function EntrenadorRankingVista() {
 
   const esModoClubes = tipoActivo === "clubes_global";
 
+  if (loading && atletas.length === 0 && clubes.length === 0) {
+    return <EntrenadorRankingSkeleton />;
+  }
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       <Text style={[styles.headerTitle, { color: colors.text }]}>
         Tabla de Clasificación
       </Text>
@@ -161,7 +178,10 @@ export default function EntrenadorRankingVista() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabsScroll}
+        contentContainerStyle={[
+          styles.tabsScroll,
+          { borderBottomColor: colors.border },
+        ]}
       >
         <TouchableOpacity
           style={[
@@ -298,8 +318,46 @@ export default function EntrenadorRankingVista() {
 
       {/* CONTENIDO DEL RANKING */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+        <View style={styles.rankListPlaceholder}>
+          {[1, 2, 3, 4].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.rankCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  opacity: 0.6,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.avatarPlaceholder,
+                  { backgroundColor: colors.inputBg },
+                ]}
+              />
+              <View style={styles.infoCol}>
+                <View
+                  style={{
+                    backgroundColor: colors.inputBg,
+                    width: "60%",
+                    height: 14,
+                    borderRadius: 4,
+                  }}
+                />
+                <View
+                  style={{
+                    backgroundColor: colors.inputBg,
+                    width: "40%",
+                    height: 10,
+                    borderRadius: 4,
+                    marginTop: 6,
+                  }}
+                />
+              </View>
+            </View>
+          ))}
         </View>
       ) : esModoClubes ? (
         clubes.length === 0 ? (
@@ -486,12 +544,13 @@ export default function EntrenadorRankingVista() {
           );
         })
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, width: "100%" },
+  scrollContent: { paddingBottom: 35 },
   headerTitle: {
     fontSize: 18,
     fontWeight: "bold",
@@ -510,7 +569,6 @@ const styles = StyleSheet.create({
   tabsScroll: {
     gap: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0",
     marginBottom: 14,
   },
   tabButton: {
@@ -521,11 +579,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   tabText: { fontSize: 13 },
-  centerContainer: {
-    padding: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  rankListPlaceholder: { gap: 8 },
   rankCard: {
     flexDirection: "row",
     alignItems: "center",

@@ -444,12 +444,14 @@ export default function InformacionScreen() {
               styles.socialBtn,
               { backgroundColor: "#fdf2f8", borderColor: "#fbcfe8" },
             ]}
-            onPress={() => abrirEnlace("https://instagram.com/imdebruz")}
+            onPress={() =>
+              abrirEnlace("https://www.instagram.com/imdebruzbruzual/")
+            }
             activeOpacity={0.7}
           >
             <Ionicons name="logo-instagram" size={18} color="#e1306c" />
             <Text style={[styles.socialBtnText, { color: "#1e293b" }]}>
-              @imdebruz
+              @imdebruzbruzual
             </Text>
           </TouchableOpacity>
 
@@ -458,12 +460,14 @@ export default function InformacionScreen() {
               styles.socialBtn,
               { backgroundColor: "#eff6ff", borderColor: "#bfdbfe" },
             ]}
-            onPress={() => abrirEnlace("https://facebook.com/imdebruz")}
+            onPress={() =>
+              abrirEnlace("https://www.facebook.com/imdebruz.bruzual.5/")
+            }
             activeOpacity={0.7}
           >
             <Ionicons name="logo-facebook" size={18} color="#1877f2" />
             <Text style={[styles.socialBtnText, { color: "#1e293b" }]}>
-              IMDEBRUZ Oficial
+              Imdebruz Bruzual
             </Text>
           </TouchableOpacity>
 
@@ -472,12 +476,16 @@ export default function InformacionScreen() {
               styles.socialBtn,
               { backgroundColor: "#f8fafc", borderColor: "#e2e8f0" },
             ]}
-            onPress={() => abrirEnlace("https://tiktok.com/@imdebruz")}
+            onPress={() =>
+              abrirEnlace(
+                "https://www.tiktok.com/@imdebruz.bruzual?_r=1&_t=ZS-96p9EOEr8BF",
+              )
+            }
             activeOpacity={0.7}
           >
             <Ionicons name="logo-tiktok" size={18} color="#000000" />
             <Text style={[styles.socialBtnText, { color: "#1e293b" }]}>
-              @imdebruz
+              @imdebruz.bruzual
             </Text>
           </TouchableOpacity>
         </View>

@@ -460,7 +460,9 @@ export default function LoginScreen() {
               <View style={styles.socialList}>
                 <TouchableOpacity
                   style={[styles.socialButton, styles.instagramBtn]}
-                  onPress={() => abrirEnlace("https://instagram.com/imdebruz")}
+                  onPress={() =>
+                    abrirEnlace("https://www.instagram.com/imdebruzbruzual/")
+                  }
                   activeOpacity={0.7}
                 >
                   <Ionicons name="logo-instagram" size={20} color="#e1306c" />
@@ -469,7 +471,9 @@ export default function LoginScreen() {
 
                 <TouchableOpacity
                   style={[styles.socialButton, styles.facebookBtn]}
-                  onPress={() => abrirEnlace("https://facebook.com/imdebruz")}
+                  onPress={() =>
+                    abrirEnlace("https://www.facebook.com/imdebruz.bruzual.5/")
+                  }
                   activeOpacity={0.7}
                 >
                   <Ionicons name="logo-facebook" size={20} color="#1877f2" />
@@ -478,7 +482,11 @@ export default function LoginScreen() {
 
                 <TouchableOpacity
                   style={[styles.socialButton, styles.tiktokBtn]}
-                  onPress={() => abrirEnlace("https://tiktok.com/@imdebruz")}
+                  onPress={() =>
+                    abrirEnlace(
+                      "https://www.tiktok.com/@imdebruz.bruzual?_r=1&_t=ZS-96p9EOEr8BF",
+                    )
+                  }
                   activeOpacity={0.7}
                 >
                   <Ionicons name="logo-tiktok" size={20} color="#000000" />

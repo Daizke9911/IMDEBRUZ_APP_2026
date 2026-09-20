@@ -1,16 +1,18 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { logrosService, Logro } from "@/services/logros.service";
 import { useTheme } from "@/context/ThemeContext";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import AtletaLogrosSkeleton from "./skeleton/AtletaLogrosSkeleton";
 
 export default function AtletaLogrosVista() {
   const { colors } = useTheme();
@@ -19,15 +21,15 @@ export default function AtletaLogrosVista() {
   const [search, setSearch] = useState("");
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchLogros = async (busqueda: string) => {
+  const fetchLogros = async (busqueda: string, silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const response = await logrosService.getMisLogros(1, busqueda);
       setLogros(response.data.data);
     } catch (error) {
       console.error("Error al cargar los logros del atleta:", error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
@@ -43,8 +45,20 @@ export default function AtletaLogrosVista() {
     };
   }, [search]);
 
+  // Recarga silenciosa para Pull-to-Refresh respetando la búsqueda activa
+  const recargarSilencioso = useCallback(async () => {
+    await fetchLogros(search, true);
+  }, [search]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       <Text style={[styles.headerTitle, { color: colors.text }]}>
         Mi Medallero y Reconocimientos
       </Text>
@@ -78,9 +92,7 @@ export default function AtletaLogrosVista() {
 
       {/* ESTADOS / LISTA */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <AtletaLogrosSkeleton />
       ) : logros.length === 0 ? (
         <View
           style={[
@@ -196,7 +208,9 @@ export default function AtletaLogrosVista() {
               )}
 
               {/* FOOTER */}
-              <View style={styles.footerRow}>
+              <View
+                style={[styles.footerRow, { borderTopColor: colors.border }]}
+              >
                 <Text style={[styles.footerText, { color: colors.subtext }]}>
                   {logro.actividad?.titulo
                     ? `📍 ${logro.actividad.titulo}`
@@ -214,12 +228,13 @@ export default function AtletaLogrosVista() {
           );
         })
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, width: "100%" },
+  scrollContent: { paddingBottom: 35 },
   headerTitle: {
     fontSize: 18,
     fontWeight: "bold",
@@ -241,11 +256,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     marginRight: 6,
     paddingVertical: 0,
-  },
-  centerContainer: {
-    padding: 40,
-    alignItems: "center",
-    justifyContent: "center",
   },
   card: {
     padding: 16,
@@ -291,7 +301,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
   },
   footerText: { fontSize: 11 },
   disciplinaTag: { fontSize: 11, fontWeight: "600" },

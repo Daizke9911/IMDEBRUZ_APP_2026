@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Modal,
   Image,
   Dimensions,
+  ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
@@ -19,7 +20,9 @@ import {
   ClubData,
   AtletaClubItem,
 } from "@/services/club.service";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh"; // Ajusta la ruta si está en otra carpeta
 import VincularAtletaModal from "./VincularAtletaModal";
+import ClubSkeleton from "./skeleton/ClubSkeleton";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -83,6 +86,26 @@ export default function ClubVista() {
     }
   };
 
+  // Acción silenciosa para recargar datos con Pull-to-Refresh
+  const recargarTodo = useCallback(async () => {
+    try {
+      setLogoError(false);
+      const data = await ClubApiService.obtenerMiClub();
+      setClub(data);
+      if (data?.id) {
+        const res = await ClubApiService.obtenerAtletas(data.id, {
+          search_atleta: searchAtleta,
+        });
+        setAtletas(res);
+      }
+    } catch (error: any) {
+      console.warn("Error al refrescar club:", error?.message);
+    }
+  }, [searchAtleta]);
+
+  // Hook personalizado de Pull-To-Refresh
+  const { refreshControl } = usePullToRefresh(recargarTodo);
+
   const handleBuscarAtleta = (text: string) => {
     setSearchAtleta(text);
     if (club?.id) {
@@ -97,15 +120,25 @@ export default function ClubVista() {
 
   const ejecutarDesvincular = async () => {
     if (!club?.id || !atletaADesvincular) return;
+    const atletaIdARetirar = atletaADesvincular.id;
+    const nombreCompleto =
+      `${atletaADesvincular.persona?.nombre ?? ""} ${atletaADesvincular.persona?.apellido ?? ""}`.trim();
+
     try {
       setDesvinculando(true);
-      await ClubApiService.desvincularAtleta(club.id, atletaADesvincular.id);
+      await ClubApiService.desvincularAtleta(club.id, atletaIdARetirar);
+
+      // Eliminación optimista inmediata en el estado
+      setAtletas((prev) => prev.filter((item) => item.id !== atletaIdARetirar));
+
       notify.success(
         "Atleta Retirado",
-        `${atletaADesvincular.persona.nombre} ha sido retirado de este club.`,
+        `${nombreCompleto || "El atleta"} ha sido retirado de este club.`,
       );
       setDeleteModalVisible(false);
       setAtletaADesvincular(null);
+
+      // Sincroniza en background con la API
       cargarPlantilla(club.id, searchAtleta);
     } catch (error: any) {
       const msg =
@@ -117,7 +150,6 @@ export default function ClubVista() {
     }
   };
 
-  // Resuelve URLs relativas hacia el backend o URLs absolutas
   const resolverUrlImagen = (url?: string | null) => {
     if (!url) return null;
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -137,38 +169,42 @@ export default function ClubVista() {
   const tieneLogoValido = Boolean(logoUri && !logoError);
 
   if (loading) {
-    return (
-      <View style={styles.centerLoading}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.subtext }]}>
-          Cargando información del club...
-        </Text>
-      </View>
-    );
+    return <ClubSkeleton />;
   }
 
   if (!club) {
     return (
-      <View
-        style={[
-          styles.emptyContainer,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.emptyScrollContainer}
+        refreshControl={refreshControl}
       >
-        <Ionicons name="shield-outline" size={48} color={colors.subtext} />
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Sin Club Asignado
-        </Text>
-        <Text style={[styles.emptySub, { color: colors.subtext }]}>
-          Actualmente no tienes una escuela o club deportivo asignado.
-          Comunícate con la administración para formalizar tu adscripción.
-        </Text>
-      </View>
+        <View
+          style={[
+            styles.emptyContainer,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="shield-outline" size={48} color={colors.subtext} />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Sin Club Asignado
+          </Text>
+          <Text style={[styles.emptySub, { color: colors.subtext }]}>
+            Actualmente no tienes una escuela o club deportivo asignado.
+            Comunícate con la administración para formalizar tu adscripción.
+          </Text>
+        </View>
+      </ScrollView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       {/* TARJETA INSTITUCIONAL CABECERA */}
       <View
         style={[
@@ -177,7 +213,6 @@ export default function ClubVista() {
         ]}
       >
         <View style={styles.clubTopRow}>
-          {/* FOTO / LOGO DEL CLUB INTERACTIVO */}
           <View style={styles.avatarWrapper}>
             <TouchableOpacity
               style={[
@@ -359,8 +394,44 @@ export default function ClubVista() {
           </View>
 
           {loadingAtletas ? (
-            <View style={styles.centerLoadingSmall}>
-              <ActivityIndicator size="small" color={colors.primary} />
+            <View style={styles.atletasList}>
+              {[1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.atletaCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      opacity: 0.6,
+                    },
+                  ]}
+                >
+                  <View style={styles.atletaInfo}>
+                    <View
+                      style={[
+                        styles.skeletonLine,
+                        {
+                          backgroundColor: isDark ? "#334155" : "#e2e8f0",
+                          width: "55%",
+                          height: 14,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.skeletonLine,
+                        {
+                          backgroundColor: isDark ? "#334155" : "#e2e8f0",
+                          width: "35%",
+                          height: 11,
+                          marginTop: 6,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : atletas.length === 0 ? (
             <View
@@ -448,7 +519,6 @@ export default function ClubVista() {
       ) : (
         /* SECCIÓN 2: FICHA INSTITUCIONAL */
         <View style={styles.tabContent}>
-          {/* CUERPO TÉCNICO Y ENTRENADORES */}
           <View
             style={[
               styles.infoCard,
@@ -534,7 +604,6 @@ export default function ClubVista() {
             )}
           </View>
 
-          {/* INSTALACIÓN / SEDE */}
           <View
             style={[
               styles.infoCard,
@@ -561,7 +630,6 @@ export default function ClubVista() {
             </Text>
           </View>
 
-          {/* DISCIPLINAS AUTORIZADAS */}
           <View
             style={[
               styles.infoCard,
@@ -600,7 +668,6 @@ export default function ClubVista() {
             </View>
           </View>
 
-          {/* CONTACTO */}
           <View
             style={[
               styles.infoCard,
@@ -697,7 +764,7 @@ export default function ClubVista() {
         </View>
       </Modal>
 
-      {/* MODAL PREVISUALIZACIÓN DE LOGO EN TAMAÑO COMPLETO */}
+      {/* MODAL PREVISUALIZACIÓN DE LOGO */}
       <Modal
         visible={fotoPreviewVisible}
         transparent={true}
@@ -739,15 +806,18 @@ export default function ClubVista() {
           </View>
         </View>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, width: "100%" },
-  centerLoading: { paddingVertical: 60, alignItems: "center" },
-  centerLoadingSmall: { paddingVertical: 30, alignItems: "center" },
-  loadingText: { fontSize: 13, marginTop: 10 },
+  scrollContent: { paddingBottom: 40 },
+  emptyScrollContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
   emptyContainer: {
     padding: 30,
     borderRadius: 18,
@@ -878,6 +948,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
+  },
+  skeletonLine: {
+    borderRadius: 6,
   },
   infoCard: {
     padding: 16,

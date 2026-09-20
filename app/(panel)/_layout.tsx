@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Tabs, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
@@ -530,6 +531,7 @@ export default function PanelLayout() {
           backgroundColor: colors.background,
         }}
       >
+        <StatusBar style="light" translucent backgroundColor="transparent" />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -542,6 +544,9 @@ export default function PanelLayout() {
 
   return (
     <>
+      {/* Barra de estado fija en blanco, translúcida y sin franja oscura */}
+      <StatusBar style="light" translucent backgroundColor="transparent" />
+
       <Tabs
         key={rolActivo ?? "default"}
         tabBar={(props) => (

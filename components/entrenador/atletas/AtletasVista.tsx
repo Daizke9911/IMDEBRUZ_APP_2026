@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { descargarYCompartirPdf } from "@/utils/pdfDownloader";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import AtletaDetalleModal from "./AtletaDetalleModal";
 import AtletaFormModal from "./AtletaFormModal";
+import AtletasSkeleton from "./skeleton/AtletasSkeleton";
 
 export default function AtletasView() {
   const { colors, isDark } = useTheme();
@@ -57,9 +58,13 @@ export default function AtletasView() {
     cargarAtletas();
   }, []);
 
-  const cargarAtletas = async (query = search, pagina = page) => {
+  const cargarAtletas = async (
+    query = search,
+    pagina = page,
+    silencioso = false,
+  ) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const res = await AtletaApiService.listar({
         search: query,
         page: pagina,
@@ -73,14 +78,16 @@ export default function AtletasView() {
     } catch (error) {
       console.error("Error al obtener atletas:", error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
-  // Pull to refresh compartido: recarga la página 1 conservando el término de búsqueda
-  const { refreshControl } = usePullToRefresh(async () => {
-    await cargarAtletas(search, 1);
-  });
+  // Pull to refresh silencioso: recarga la página 1 sin desmontar la lista
+  const recargarSilencioso = useCallback(async () => {
+    await cargarAtletas(search, 1, true);
+  }, [search]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
 
   const handleBuscar = (texto: string) => {
     setSearch(texto);
@@ -245,12 +252,7 @@ export default function AtletasView() {
         refreshControl={refreshControl}
       >
         {loading ? (
-          <View style={styles.centerLoading}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.subtext }]}>
-              Cargando nómina de atletas...
-            </Text>
-          </View>
+          <AtletasSkeleton />
         ) : atletas.length === 0 ? (
           <View
             style={[
@@ -736,8 +738,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: 25,
   },
-  centerLoading: { paddingVertical: 60, alignItems: "center" },
-  loadingText: { fontSize: 12.5, marginTop: 10 },
   listContent: { gap: 10 },
   emptyCard: {
     padding: 30,

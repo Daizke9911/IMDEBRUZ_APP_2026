@@ -99,6 +99,52 @@ export default function AjustesScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        {/* SEGURIDAD Y ACCESO */}
+        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
+          Seguridad y Acceso
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.optionRow}>
+            <View style={styles.optionInfo}>
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name="finger-print"
+                  size={20}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>
+                  Acceso Biométrico
+                </Text>
+                <Text style={[styles.optionSub, { color: colors.subtext }]}>
+                  {hardwareDisponible
+                    ? "Iniciar sesión rápidamente con huella o rostro"
+                    : "Sensor biométrico no disponible"}
+                </Text>
+              </View>
+            </View>
+
+            <Switch
+              value={biometriaActiva}
+              onValueChange={toggleBiometria}
+              disabled={!hardwareDisponible || loadingBiometria}
+              trackColor={{ false: "#cbd5e1", true: colors.primary }}
+              thumbColor={biometriaActiva ? "#ffffff" : "#f1f5f9"}
+            />
+          </View>
+        </View>
+
         {/* MODO CLARO / OSCURO */}
         <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
           Entorno Visual
@@ -287,52 +333,6 @@ export default function AjustesScreen() {
             </View>
           </TouchableOpacity>
         )}
-
-        {/* SEGURIDAD Y ACCESO */}
-        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
-          Seguridad y Acceso
-        </Text>
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.optionRow}>
-            <View style={styles.optionInfo}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: colors.primarySoft },
-                ]}
-              >
-                <Ionicons
-                  name="finger-print"
-                  size={20}
-                  color={colors.primary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.optionTitle, { color: colors.text }]}>
-                  Acceso Biométrico
-                </Text>
-                <Text style={[styles.optionSub, { color: colors.subtext }]}>
-                  {hardwareDisponible
-                    ? "Iniciar sesión rápidamente con huella o rostro"
-                    : "Sensor biométrico no disponible"}
-                </Text>
-              </View>
-            </View>
-
-            <Switch
-              value={biometriaActiva}
-              onValueChange={toggleBiometria}
-              disabled={!hardwareDisponible || loadingBiometria}
-              trackColor={{ false: "#cbd5e1", true: colors.primary }}
-              thumbColor={biometriaActiva ? "#ffffff" : "#f1f5f9"}
-            />
-          </View>
-        </View>
 
         {/* INFORMACIÓN DEL SISTEMA */}
         <Text style={[styles.sectionTitle, { color: colors.subtext }]}>

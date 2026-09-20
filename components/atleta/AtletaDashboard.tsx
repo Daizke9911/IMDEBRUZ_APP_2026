@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   Image,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -17,6 +16,7 @@ import { api } from "@/services/api";
 import { PerfilService } from "@/services/perfil.service";
 import { AtletaNutricionApiService } from "@/services/atletaNutricion.service";
 import { MotivacionService } from "@/services/motivacion.service";
+import AtletaDashboardSkeleton from "./AtletaDashboardSkeleton";
 
 interface MetricasAtleta {
   peso: number;
@@ -181,11 +181,7 @@ export default function AtletaDashboard() {
   const uriFotoFinal = resolverUrlFoto(fotoPerfil);
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <AtletaDashboardSkeleton />;
   }
 
   return (
@@ -267,7 +263,7 @@ export default function AtletaDashboard() {
         </View>
       </View>
 
-      {/* BANNER DE CHECK-IN DIARIO (CAMBIA A TONO DORADO CUANDO COMPLETA EL REGISTRO) */}
+      {/* BANNER DE CHECK-IN DIARIO */}
       <TouchableOpacity
         style={[
           styles.checkInCard,
@@ -533,11 +529,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "transparent",
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
   },
   scrollContent: {
     padding: 18,

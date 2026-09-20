@@ -1,15 +1,17 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { logrosService, Logro } from "@/services/logros.service";
 import { useTheme } from "@/context/ThemeContext";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import LogrosPersonalesSkeleton from "./skeleton/LogrosPersonalesSkeleton";
 
 export default function LogrosPersonalesView() {
   const { colors } = useTheme();
@@ -18,15 +20,15 @@ export default function LogrosPersonalesView() {
   const [search, setSearch] = useState("");
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchLogros = async (busqueda: string) => {
+  const fetchLogros = async (busqueda: string, silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const response = await logrosService.getPersonales(1, busqueda);
       setLogros(response.data.data);
     } catch (error) {
       console.error("Error cargando logros personales:", error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
@@ -42,8 +44,20 @@ export default function LogrosPersonalesView() {
     };
   }, [search]);
 
+  // Recarga silenciosa para Pull-to-Refresh respetando la búsqueda activa
+  const recargarSilencioso = useCallback(async () => {
+    await fetchLogros(search, true);
+  }, [search]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       <Text style={[styles.headerTitle, { color: colors.text }]}>
         Mis Logros Personales
       </Text>
@@ -77,9 +91,7 @@ export default function LogrosPersonalesView() {
 
       {/* CONTENIDO / ESTADOS */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <LogrosPersonalesSkeleton />
       ) : logros.length === 0 ? (
         <View
           style={[
@@ -159,12 +171,13 @@ export default function LogrosPersonalesView() {
           </View>
         ))
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, width: "100%" },
+  scrollContent: { paddingBottom: 35 },
   headerTitle: {
     fontSize: 18,
     fontWeight: "bold",
@@ -186,11 +199,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     marginRight: 6,
     paddingVertical: 0,
-  },
-  centerContainer: {
-    padding: 40,
-    alignItems: "center",
-    justifyContent: "center",
   },
   card: { padding: 16, borderRadius: 12, borderWidth: 1, marginBottom: 12 },
   badge: {

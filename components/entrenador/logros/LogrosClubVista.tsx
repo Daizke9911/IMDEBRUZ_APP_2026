@@ -1,16 +1,18 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { logrosService, Logro } from "@/services/logros.service";
 import { useTheme } from "@/context/ThemeContext";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import LogrosClubSkeleton from "./skeleton/LogrosClubSkeleton";
 
 export default function LogrosClubView() {
   const { colors } = useTheme();
@@ -19,15 +21,15 @@ export default function LogrosClubView() {
   const [search, setSearch] = useState("");
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchLogros = async (busqueda: string) => {
+  const fetchLogros = async (busqueda: string, silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const response = await logrosService.getClub(1, busqueda);
       setLogros(response.data.data);
     } catch (error) {
       console.error("Error al cargar los logros del club:", error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
@@ -43,8 +45,20 @@ export default function LogrosClubView() {
     };
   }, [search]);
 
+  // Recarga silenciosa para Pull-to-Refresh respetando la búsqueda actual
+  const recargarSilencioso = useCallback(async () => {
+    await fetchLogros(search, true);
+  }, [search]);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+    >
       <Text style={[styles.headerTitle, { color: colors.text }]}>
         Logros del Club e Institución
       </Text>
@@ -78,9 +92,7 @@ export default function LogrosClubView() {
 
       {/* CONTENIDO / ESTADOS */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <LogrosClubSkeleton />
       ) : logros.length === 0 ? (
         <View
           style={[
@@ -163,7 +175,9 @@ export default function LogrosClubView() {
                 </Text>
               )}
 
-              <View style={styles.footerRow}>
+              <View
+                style={[styles.footerRow, { borderTopColor: colors.border }]}
+              >
                 {tieneAtletas ? (
                   <View
                     style={[
@@ -203,13 +217,19 @@ export default function LogrosClubView() {
           );
         })
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  headerTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 12, marginLeft: 2 },
+  container: { flex: 1, width: "100%" },
+  scrollContent: { paddingBottom: 35 },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 12,
+    marginLeft: 2,
+  },
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -226,19 +246,67 @@ const styles = StyleSheet.create({
     marginRight: 6,
     paddingVertical: 0,
   },
-  centerContainer: { padding: 40, alignItems: "center", justifyContent: "center" },
-  card: { padding: 16, borderRadius: 14, borderWidth: 1, marginBottom: 12, elevation: 1 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  clubInfo: { flexDirection: "row", alignItems: "center", flex: 1, marginRight: 8 },
-  clubLogo: { width: 22, height: 22, borderRadius: 11, marginRight: 6 },
-  clubName: { fontSize: 12, fontWeight: "600", textTransform: "uppercase" },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: "700" },
-  title: { fontSize: 16, fontWeight: "bold", marginVertical: 4 },
-  metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 },
-  posicionText: { fontSize: 13, fontWeight: "600" },
-  dateText: { fontSize: 12 },
-  actividadText: { fontSize: 12, marginTop: 6 },
+  card: {
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 12,
+    elevation: 1,
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  clubInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    marginRight: 8,
+  },
+  clubLogo: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    marginRight: 6,
+  },
+  clubName: {
+    fontSize: 12,
+    fontWeight: "600",
+    textTransform: "uppercase",
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginVertical: 4,
+  },
+  metaRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  posicionText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  dateText: {
+    fontSize: 12,
+  },
+  actividadText: {
+    fontSize: 12,
+    marginTop: 6,
+  },
   footerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -246,11 +314,29 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
   },
-  tag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  tagText: { fontSize: 11, fontWeight: "600" },
-  disciplinaText: { fontSize: 12, fontStyle: "italic" },
-  emptyContainer: { padding: 28, borderRadius: 12, borderWidth: 1, alignItems: "center" },
-  emptyText: { fontSize: 13, textAlign: "center", lineHeight: 18 },
+  tag: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  tagText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  disciplinaText: {
+    fontSize: 12,
+    fontStyle: "italic",
+  },
+  emptyContainer: {
+    padding: 28,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 18,
+  },
 });

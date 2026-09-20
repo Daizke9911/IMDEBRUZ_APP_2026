@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   Image,
   Dimensions,
   Linking,
@@ -24,6 +23,7 @@ import { PerfilService } from "@/services/perfil.service";
 import { AgendaService, Actividad } from "@/services/agenda.service";
 import AtletaFormModal from "@/components/entrenador/atletas/AtletaFormModal";
 import TomarAsistenciaModal from "@/components/entrenador/agenda/TomarAsistenciaModal";
+import EntrenadorDashboardSkeleton from "./EntrenadorDashboardSkeleton";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CARD_WIDTH = SCREEN_WIDTH - 36;
@@ -155,7 +155,6 @@ export default function EntrenadorDashboard() {
       setAnuncios(anunciosRes || []);
       setImagenesFallidas({});
 
-      // Determinar evento activo o próximo evento de la agenda
       if (agendaVigenteRes?.id) {
         const calData = await AgendaService.getCalendario(
           agendaVigenteRes.id,
@@ -164,7 +163,6 @@ export default function EntrenadorDashboard() {
         if (calData?.actividades && calData.actividades.length > 0) {
           const hoyStr = new Date().toISOString().split("T")[0];
 
-          // 1. Buscar si hay una actividad activa hoy
           const activo = calData.actividades.find((a: Actividad) => {
             if (!a.fecha_inicio) return false;
             const ini = a.fecha_inicio.split("T")[0];
@@ -175,7 +173,6 @@ export default function EntrenadorDashboard() {
           if (activo) {
             setEventoAgenda({ actividad: activo, estado: "activo" });
           } else {
-            // 2. Si no hay activa hoy, buscar el próximo evento futuro más cercano
             const futuros = calData.actividades
               .filter(
                 (a: Actividad) =>
@@ -273,11 +270,7 @@ export default function EntrenadorDashboard() {
   const uriFotoFinal = resolverUrlFoto(fotoPerfil);
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <EntrenadorDashboardSkeleton />;
   }
 
   return (
@@ -616,7 +609,6 @@ export default function EntrenadorDashboard() {
               </Text>
             ) : null}
 
-            {/* BOTÓN TOMAR ASISTENCIA (SI REQUIERE ASISTENCIA) */}
             {eventoAgenda.actividad.requiere_asistencia && (
               <TouchableOpacity
                 style={[
@@ -799,7 +791,6 @@ export default function EntrenadorDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
-  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   scrollContent: { padding: 18, paddingBottom: 95, gap: 14 },
   welcomeCard: {
     flexDirection: "row",

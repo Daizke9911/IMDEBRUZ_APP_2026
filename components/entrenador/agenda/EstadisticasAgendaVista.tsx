@@ -1,25 +1,18 @@
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Image,
-  RefreshControl,
-} from "react-native";
+import React, { useEffect, useState, useCallback } from "react";
+import { View, Text, StyleSheet, ScrollView, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
 import {
   AgendaService,
   EstadisticasEntrenadorData,
 } from "@/services/agenda.service";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import EstadisticasAgendaSkeleton from "./skeleton/EstadisticasAgendaSkeleton";
 
 export default function EstadisticasAgendaVista() {
   const { colors, isDark } = useTheme();
 
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState<EstadisticasEntrenadorData | null>(null);
 
   useEffect(() => {
@@ -39,42 +32,47 @@ export default function EstadisticasAgendaVista() {
       console.error("Detalle del error en estadísticas:", serverError);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    cargarEstadisticas();
-  };
+  // Recarga silenciosa en segundo plano para el Pull-to-Refresh
+  const recargarSilencioso = useCallback(async () => {
+    try {
+      const data = await AgendaService.getEstadisticasEntrenador();
+      setStats(data);
+    } catch (error: any) {
+      console.error("Error al refrescar estadísticas:", error?.message);
+    }
+  }, []);
+
+  const { refreshControl } = usePullToRefresh(recargarSilencioso);
 
   if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.subtext }]}>
-          Calculando métricas de rendimiento...
-        </Text>
-      </View>
-    );
+    return <EstadisticasAgendaSkeleton />;
   }
 
   if (!stats || !stats.resumen) {
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
+      <ScrollView
+        contentContainerStyle={styles.emptyScrollContainer}
+        refreshControl={refreshControl}
       >
-        <Ionicons name="bar-chart-outline" size={42} color={colors.subtext} />
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Sin Datos Registrados
-        </Text>
-        <Text style={[styles.emptyDesc, { color: colors.subtext }]}>
-          Aún no se registran listas de asistencia para la agenda de este ciclo.
-        </Text>
-      </View>
+        <View
+          style={[
+            styles.emptyCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="bar-chart-outline" size={42} color={colors.subtext} />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Sin Datos Registrados
+          </Text>
+          <Text style={[styles.emptyDesc, { color: colors.subtext }]}>
+            Aún no se registran listas de asistencia para la agenda de este
+            ciclo.
+          </Text>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -90,14 +88,7 @@ export default function EstadisticasAgendaVista() {
     <ScrollView
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.primary}
-          colors={[colors.primary]}
-        />
-      }
+      refreshControl={refreshControl}
     >
       {/* TARJETA CABECERA DE DISCIPLINA */}
       <View
@@ -554,15 +545,9 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 14,
   },
-  centerContainer: {
-    paddingVertical: 60,
-    alignItems: "center",
+  emptyScrollContainer: {
+    flexGrow: 1,
     justifyContent: "center",
-  },
-  loadingText: {
-    fontSize: 13,
-    marginTop: 12,
-    fontWeight: "500",
   },
   emptyCard: {
     padding: 30,
