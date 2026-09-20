@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -9,9 +9,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import * as SecureStore from "expo-secure-store";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { BiometriaHelper } from "@/utils/biometria";
 import { useAlert } from "@/context/AlertContext";
 import { useTheme, PALETAS_DISPONIBLES } from "@/context/ThemeContext";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
@@ -26,58 +23,6 @@ export default function AjustesScreen() {
     setAccentColor,
     resetToDefault,
   } = useTheme();
-
-  const [biometriaActiva, setBiometriaActiva] = useState(false);
-  const [hardwareDisponible, setHardwareDisponible] = useState(false);
-  const [loadingBiometria, setLoadingBiometria] = useState(true);
-
-  useEffect(() => {
-    const verificarEstadoBiometria = async () => {
-      try {
-        const compatible = await BiometriaHelper.esCompatible();
-        const token = await SecureStore.getItemAsync("biometric_token");
-        setHardwareDisponible(compatible);
-        setBiometriaActiva(compatible && Boolean(token));
-      } catch {
-        setHardwareDisponible(false);
-        setBiometriaActiva(false);
-      } finally {
-        setLoadingBiometria(false);
-      }
-    };
-    verificarEstadoBiometria();
-  }, []);
-
-  const toggleBiometria = async (valor: boolean) => {
-    if (valor) {
-      const tokenActual = await SecureStore.getItemAsync("userToken");
-      if (!tokenActual) {
-        notify.error("Error", "No se detectó un token de sesión válido.");
-        return;
-      }
-
-      const confirmado = await BiometriaHelper.autenticar(
-        "Confirma tu huella o rostro para habilitar el acceso biométrico",
-      );
-
-      if (confirmado) {
-        await SecureStore.setItemAsync("biometric_token", tokenActual);
-        await AsyncStorage.setItem("biometria_preguntada", "true");
-        setBiometriaActiva(true);
-        notify.success(
-          "¡Acceso Biométrico Activo!",
-          "Ahora puedes ingresar rápidamente con tu huella o rostro.",
-        );
-      }
-    } else {
-      await SecureStore.deleteItemAsync("biometric_token");
-      setBiometriaActiva(false);
-      notify.info(
-        "Biometría Desactivada",
-        "Se ha deshabilitado el acceso rápido en este dispositivo.",
-      );
-    }
-  };
 
   const handleRestablecerTema = async () => {
     await resetToDefault();
@@ -99,52 +44,6 @@ export default function AjustesScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* SEGURIDAD Y ACCESO */}
-        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
-          Seguridad y Acceso
-        </Text>
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.optionRow}>
-            <View style={styles.optionInfo}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: colors.primarySoft },
-                ]}
-              >
-                <Ionicons
-                  name="finger-print"
-                  size={20}
-                  color={colors.primary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.optionTitle, { color: colors.text }]}>
-                  Acceso Biométrico
-                </Text>
-                <Text style={[styles.optionSub, { color: colors.subtext }]}>
-                  {hardwareDisponible
-                    ? "Iniciar sesión rápidamente con huella o rostro"
-                    : "Sensor biométrico no disponible"}
-                </Text>
-              </View>
-            </View>
-
-            <Switch
-              value={biometriaActiva}
-              onValueChange={toggleBiometria}
-              disabled={!hardwareDisponible || loadingBiometria}
-              trackColor={{ false: "#cbd5e1", true: colors.primary }}
-              thumbColor={biometriaActiva ? "#ffffff" : "#f1f5f9"}
-            />
-          </View>
-        </View>
-
         {/* MODO CLARO / OSCURO */}
         <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
           Entorno Visual
@@ -333,40 +232,6 @@ export default function AjustesScreen() {
             </View>
           </TouchableOpacity>
         )}
-
-        {/* INFORMACIÓN DEL SISTEMA */}
-        <Text style={[styles.sectionTitle, { color: colors.subtext }]}>
-          Información
-        </Text>
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.infoRow}>
-            <Text style={[styles.infoLabel, { color: colors.subtext }]}>
-              Versión
-            </Text>
-            <Text style={[styles.infoValue, { color: colors.text }]}>
-              1.0.0 (Olympus 2026)
-            </Text>
-          </View>
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <View style={styles.infoRow}>
-            <Text style={[styles.infoLabel, { color: colors.subtext }]}>
-              Tema Activo
-            </Text>
-            <Text
-              style={[
-                styles.infoValue,
-                { color: colors.primary, fontWeight: "700" },
-              ]}
-            >
-              {currentAccent.nombre} ({isDark ? "Oscuro" : "Claro"})
-            </Text>
-          </View>
-        </View>
       </ScrollView>
     </LinearGradient>
   );
@@ -511,23 +376,5 @@ const styles = StyleSheet.create({
   resetThemeSub: {
     fontSize: 11,
     marginTop: 2,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-  infoLabel: {
-    fontSize: 12.5,
-    fontWeight: "600",
-  },
-  infoValue: {
-    fontSize: 12.5,
-    fontWeight: "600",
-  },
-  divider: {
-    height: 1,
-    marginVertical: 8,
   },
 });

@@ -544,7 +544,6 @@ export default function PanelLayout() {
 
   return (
     <>
-      {/* Barra de estado fija en blanco, translúcida y sin franja oscura */}
       <StatusBar style="light" translucent backgroundColor="transparent" />
 
       <Tabs
@@ -616,10 +615,19 @@ export default function PanelLayout() {
           }}
         />
 
+        {/* Pantallas sin pestaña inferior directa */}
         <Tabs.Screen
-          name="ajustes"
+          name="apariencia"
           options={{
-            title: "Ajustes",
+            title: "Apariencia",
+            href: null,
+          }}
+        />
+
+        <Tabs.Screen
+          name="seguridad"
+          options={{
+            title: "Seguridad",
             href: null,
           }}
         />
@@ -1347,11 +1355,12 @@ export default function PanelLayout() {
                 </TouchableOpacity>
               )}
 
+              {/* BOTÓN APARIENCIA */}
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
                   setMenuLateralVisible(false);
-                  router.push("/(panel)/ajustes");
+                  router.push("/(panel)/apariencia");
                 }}
               >
                 <View
@@ -1361,16 +1370,42 @@ export default function PanelLayout() {
                   ]}
                 >
                   <Ionicons
-                    name="construct-outline"
+                    name="color-palette-outline"
                     size={20}
                     color={colors.primary}
                   />
                 </View>
                 <Text style={[styles.drawerItemText, { color: colors.text }]}>
-                  Ajustes
+                  Apariencia
                 </Text>
               </TouchableOpacity>
 
+              {/* BOTÓN SEGURIDAD */}
+              <TouchableOpacity
+                style={styles.drawerItem}
+                onPress={() => {
+                  setMenuLateralVisible(false);
+                  router.push("/(panel)/seguridad");
+                }}
+              >
+                <View
+                  style={[
+                    styles.drawerIconCircle,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={20}
+                    color={colors.primary}
+                  />
+                </View>
+                <Text style={[styles.drawerItemText, { color: colors.text }]}>
+                  Seguridad
+                </Text>
+              </TouchableOpacity>
+
+              {/* BOTÓN INFORMACIÓN */}
               <TouchableOpacity
                 style={styles.drawerItem}
                 onPress={() => {
