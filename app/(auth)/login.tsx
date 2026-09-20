@@ -328,13 +328,16 @@ export default function LoginScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.topContainer}>
-              <View style={styles.imagePlaceholder}>
-                <Image
-                  source={require("@/assets/images/logo_recordato_imdebruz_azul.png")}
-                  style={styles.logoImage}
-                  resizeMode="contain"
-                />
-              </View>
+              <Image
+                source={require("@/assets/images/logo_imdebruz_antorcha_azul.png")}
+                style={styles.logoIconImage}
+                resizeMode="contain"
+              />
+              <Image
+                source={require("@/assets/images/imdebruz_texto.png")}
+                style={styles.logoTextImage}
+                resizeMode="contain"
+              />
             </View>
 
             <View style={styles.formWrapper}>
@@ -648,16 +651,18 @@ const styles = StyleSheet.create({
   topContainer: {
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 10,
-    marginBottom: 10,
+    marginTop: 20,
+    marginBottom: 12,
   },
-  imagePlaceholder: {
-    width: 240,
-    height: 240,
-    justifyContent: "center",
-    alignItems: "center",
+  logoIconImage: {
+    width: 95,
+    height: 110,
+    marginBottom: 2,
   },
-  logoImage: { width: "100%", height: "100%" },
+  logoTextImage: {
+    width: 270,
+    height: 60,
+  },
   formWrapper: { width: "100%", marginVertical: 10 },
   input: {
     backgroundColor: "#ffffff",
