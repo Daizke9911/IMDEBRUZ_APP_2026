@@ -51,21 +51,11 @@ function CustomHeader({ title, onOpenSettings }: CustomHeaderProps) {
       >
         <View style={styles.headerContentRow}>
           <View style={styles.headerLeftGroup}>
-            <View
-              style={[
-                styles.headerLogoContainer,
-                {
-                  backgroundColor: colors.primarySoft,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Image
-                source={require("@/assets/images/olympus_logo_borde_blanco.png")}
-                style={styles.headerLogo}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require("@/assets/images/olympus_logo_borde_blanco.png")}
+              style={styles.headerLogo}
+              resizeMode="contain"
+            />
             <View style={styles.headerTitleWrapper}>
               <Text
                 style={[styles.headerTitle, { color: colors.text }]}
@@ -1561,22 +1551,13 @@ const styles = StyleSheet.create({
   headerLeftGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     flex: 1,
     paddingBottom: 4,
   },
-  headerLogoContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 1,
-  },
   headerLogo: {
-    width: "100%",
-    height: "100%",
+    width: 58,
+    height: 58,
   },
   headerTitleWrapper: {
     flex: 1,

@@ -18,6 +18,7 @@ import {
   AtletaAsistenciaForm,
   FormularioAsistenciaData,
 } from "@/services/agenda.service";
+import TomarAsistenciaSkeleton from "./skeleton/TomarAsistenciaSkeleton";
 
 interface TomarAsistenciaModalProps {
   visible: boolean;
@@ -169,7 +170,7 @@ export default function TomarAsistenciaModal({
                 style={[styles.headerSub, { color: colors.subtext }]}
                 numberOfLines={1}
               >
-                {formData?.actividad.titulo || "Cargando..."}
+                {formData?.actividad.titulo || "Cargando actividad..."}
               </Text>
             </View>
             <TouchableOpacity
@@ -182,12 +183,7 @@ export default function TomarAsistenciaModal({
           </View>
 
           {loading ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.loadingText, { color: colors.subtext }]}>
-                Cargando nómina deportiva...
-              </Text>
-            </View>
+            <TomarAsistenciaSkeleton />
           ) : (
             <>
               <ScrollView
@@ -595,15 +591,6 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 6,
     borderRadius: 8,
-  },
-  loadingBox: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 12.5,
   },
   scroll: {
     flex: 1,
