@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,9 +7,10 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
   ScrollView,
+  Modal,
+  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -19,22 +20,166 @@ import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthService } from "@/services/auth.service";
 
+type ModalVariant = "success" | "error" | "confirm";
+
+interface ModalConfig {
+  visible: boolean;
+  variant: ModalVariant;
+  title: string;
+  message: string;
+  primaryText: string;
+  secondaryText?: string;
+  onPrimary?: () => void;
+  onSecondary?: () => void;
+}
+
+const INITIAL_MODAL: ModalConfig = {
+  visible: false,
+  variant: "success",
+  title: "",
+  message: "",
+  primaryText: "Continuar",
+};
+
+function CustomModal({
+  config,
+  onRequestClose,
+}: {
+  config: ModalConfig;
+  onRequestClose: () => void;
+}) {
+  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (config.visible) {
+      scaleAnim.setValue(0.85);
+      opacityAnim.setValue(0);
+      Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          useNativeDriver: true,
+          tension: 110,
+          friction: 9,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [config.visible]);
+
+  const palette = {
+    success: {
+      accent: "#0284c7",
+      light: "#e0f2fe",
+      border: "#bae6fd",
+      icon: "shield-checkmark" as const,
+    },
+    error: {
+      accent: "#ef4444",
+      light: "#fee2e2",
+      border: "#fecaca",
+      icon: "alert-circle" as const,
+    },
+    confirm: {
+      accent: "#f59e0b",
+      light: "#fef3c7",
+      border: "#fde68a",
+      icon: "help-circle" as const,
+    },
+  }[config.variant];
+
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      visible={config.visible}
+      onRequestClose={onRequestClose}
+      statusBarTranslucent
+    >
+      <View style={styles.modalBackdrop}>
+        <Animated.View
+          style={[
+            styles.modalCard,
+            {
+              opacity: opacityAnim,
+              transform: [{ scale: scaleAnim }],
+            },
+          ]}
+        >
+          {/* Ícono superior */}
+          <View
+            style={[
+              styles.modalIconCircle,
+              {
+                backgroundColor: palette.light,
+                borderColor: palette.border,
+              },
+            ]}
+          >
+            <Ionicons name={palette.icon} size={40} color={palette.accent} />
+          </View>
+
+          {/* Título */}
+          <Text style={styles.modalTitle}>{config.title}</Text>
+
+          {/* Mensaje */}
+          <Text style={styles.modalMessage}>{config.message}</Text>
+
+          {/* Botón primario */}
+          <TouchableOpacity
+            style={[
+              styles.modalPrimaryBtn,
+              { backgroundColor: palette.accent },
+            ]}
+            activeOpacity={0.85}
+            onPress={() => {
+              onRequestClose();
+              config.onPrimary?.();
+            }}
+          >
+            <Text style={styles.modalPrimaryText}>{config.primaryText}</Text>
+          </TouchableOpacity>
+
+          {/* Botón secundario (opcional) */}
+          {config.secondaryText && (
+            <TouchableOpacity
+              style={styles.modalSecondaryBtn}
+              activeOpacity={0.7}
+              onPress={() => {
+                onRequestClose();
+                config.onSecondary?.();
+              }}
+            >
+              <Text style={styles.modalSecondaryText}>
+                {config.secondaryText}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function CambiarClaveScreen() {
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [showPassword1, setShowPassword1] = useState(false);
   const [showPassword2, setShowPassword2] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [modal, setModal] = useState<ModalConfig>(INITIAL_MODAL);
   const router = useRouter();
 
-  // Evaluaciones de los requisitos
   const hasLength = password.length >= 8;
   const hasLower = /[a-z]/.test(password);
   const hasUpper = /[A-Z]/.test(password);
   const hasNumber = /[0-9]/.test(password);
   const hasSpecial = /[^A-Za-z0-9]/.test(password);
 
-  // Cálculo del porcentaje de fuerza (0 - 100)
   const strength =
     (hasLength ? 20 : 0) +
     (hasLower ? 20 : 0) +
@@ -42,19 +187,21 @@ export default function CambiarClaveScreen() {
     (hasNumber ? 20 : 0) +
     (hasSpecial ? 20 : 0);
 
-  // Color reactivo de la barra de fuerza en tonos azules
   const getBarColor = () => {
-    if (strength <= 40) return "#ef4444"; // Rojo si es débil
-    if (strength <= 80) return "#f59e0b"; // Ámbar si es media
-    return "#0284c7"; // Azul cielo principal al completarse
+    if (strength <= 40) return "#ef4444";
+    if (strength <= 80) return "#f59e0b";
+    return "#0284c7";
   };
 
-  // Validación de coincidencia de confirmación
   const isConfirmationMatching =
     passwordConfirmation !== "" && password === passwordConfirmation;
 
-  // Habilitación del botón: fuerza al 100% y claves idénticas
   const isFormValid = strength === 100 && isConfirmationMatching;
+
+  const closeModal = () => setModal((m) => ({ ...m, visible: false }));
+
+  const showModal = (cfg: Omit<ModalConfig, "visible">) =>
+    setModal({ ...cfg, visible: true });
 
   const handleCambiarClave = async () => {
     if (!isFormValid) return;
@@ -67,20 +214,18 @@ export default function CambiarClaveScreen() {
         password_confirmation: passwordConfirmation,
       });
 
-      Alert.alert(
-        "¡Contraseña actualizada!",
-        "Tu clave de acceso ha sido actualizada. Ingresa con tu nueva clave.",
-        [
-          {
-            text: "Continuar",
-            onPress: async () => {
-              await SecureStore.deleteItemAsync("userToken");
-              await AsyncStorage.clear();
-              router.replace("/(auth)/login");
-            },
-          },
-        ],
-      );
+      showModal({
+        variant: "success",
+        title: "¡Contraseña actualizada!",
+        message:
+          "Tu clave de acceso ha sido actualizada correctamente. Serás redirigido al inicio de sesión para ingresar con tu nueva clave.",
+        primaryText: "Continuar",
+        onPrimary: async () => {
+          await SecureStore.deleteItemAsync("userToken");
+          await AsyncStorage.clear();
+          router.replace("/(auth)/login");
+        },
+      });
     } catch (error: any) {
       console.error(error);
       let errorMessage = "No se pudo actualizar la contraseña.";
@@ -89,16 +234,31 @@ export default function CambiarClaveScreen() {
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
-      Alert.alert("Validación de Seguridad", errorMessage);
+      showModal({
+        variant: "error",
+        title: "Validación de seguridad",
+        message: errorMessage,
+        primaryText: "Entendido",
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCancelarYSalir = async () => {
-    await SecureStore.deleteItemAsync("userToken");
-    await AsyncStorage.clear();
-    router.replace("/(auth)/login");
+  const handleCancelarYSalir = () => {
+    showModal({
+      variant: "confirm",
+      title: "¿Cancelar y salir?",
+      message:
+        "Si sales ahora, deberás iniciar sesión de nuevo y se te pedirá cambiar la contraseña.",
+      primaryText: "Sí, salir",
+      secondaryText: "Continuar aquí",
+      onPrimary: async () => {
+        await SecureStore.deleteItemAsync("userToken");
+        await AsyncStorage.clear();
+        router.replace("/(auth)/login");
+      },
+    });
   };
 
   return (
@@ -167,7 +327,6 @@ export default function CambiarClaveScreen() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Barra de progreso de seguridad */}
                 <View style={styles.progressBarTrack}>
                   <View
                     style={[
@@ -180,7 +339,6 @@ export default function CambiarClaveScreen() {
                   />
                 </View>
 
-                {/* Lista dinámica de requisitos */}
                 <View style={styles.requisitosContainer}>
                   <Text style={styles.requisitosTitulo}>
                     Tu contraseña debe contener al menos:
@@ -303,7 +461,7 @@ export default function CambiarClaveScreen() {
                 )}
               </TouchableOpacity>
 
-              {/* BOTÓN CANCELAR Y SALIR MEJORADO */}
+              {/* BOTÓN CANCELAR */}
               <TouchableOpacity
                 style={styles.btnCancel}
                 onPress={handleCancelarYSalir}
@@ -319,17 +477,16 @@ export default function CambiarClaveScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* MODAL PERSONALIZADO */}
+      <CustomModal config={modal} onRequestClose={closeModal} />
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  gradientBackground: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-  },
+  gradientBackground: { flex: 1 },
+  safeArea: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
@@ -351,10 +508,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#e0f2fe",
   },
-  header: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
+  header: { alignItems: "center", marginBottom: 20 },
   iconCircle: {
     width: 64,
     height: 64,
@@ -379,9 +533,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     lineHeight: 18,
   },
-  inputGroup: {
-    marginBottom: 16,
-  },
+  inputGroup: { marginBottom: 16 },
   label: {
     fontSize: 14,
     fontWeight: "600",
@@ -403,17 +555,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#0f172a",
   },
-  inputSuccess: {
-    borderColor: "#0284c7",
-    backgroundColor: "#f0f9ff",
-  },
-  inputWarning: {
-    borderColor: "#f87171",
-  },
-  eyeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
+  inputSuccess: { borderColor: "#0284c7", backgroundColor: "#f0f9ff" },
+  inputWarning: { borderColor: "#f87171" },
+  eyeButton: { paddingHorizontal: 14, paddingVertical: 12 },
   progressBarTrack: {
     width: "100%",
     height: 6,
@@ -422,10 +566,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     overflow: "hidden",
   },
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 999,
-  },
+  progressBarFill: { height: "100%", borderRadius: 999 },
   requisitosContainer: {
     backgroundColor: "#f0f9ff",
     padding: 14,
@@ -445,15 +586,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 5,
   },
-  checkText: {
-    fontSize: 12,
-    color: "#64748b",
-    marginLeft: 6,
-  },
-  checkTextSuccess: {
-    color: "#0284c7",
-    fontWeight: "700",
-  },
+  checkText: { fontSize: 12, color: "#64748b", marginLeft: 6 },
+  checkTextSuccess: { color: "#0284c7", fontWeight: "700" },
   btnSubmit: {
     backgroundColor: "#0284c7",
     paddingVertical: 14,
@@ -465,9 +599,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  btnDisabled: {
-    opacity: 0.5,
-  },
+  btnDisabled: { opacity: 0.5 },
   btnSubmitText: {
     color: "#ffffff",
     fontSize: 16,
@@ -486,8 +618,84 @@ const styles = StyleSheet.create({
     borderColor: "#bae6fd",
     gap: 6,
   },
-  btnCancelText: {
-    color: "#0369a1",
+  btnCancelText: { color: "#0369a1", fontSize: 14, fontWeight: "600" },
+
+  // ===== MODAL =====
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 24,
+    paddingVertical: 28,
+    paddingHorizontal: 24,
+    width: "100%",
+    maxWidth: 400,
+    alignItems: "center",
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    elevation: 12,
+    borderWidth: 1,
+    borderColor: "#e0f2fe",
+  },
+  modalIconCircle: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 18,
+    borderWidth: 2,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#0f172a",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  modalMessage: {
+    fontSize: 14,
+    color: "#475569",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 24,
+    paddingHorizontal: 4,
+  },
+  modalPrimaryBtn: {
+    width: "100%",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    shadowColor: "#0284c7",
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  modalPrimaryText: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  modalSecondaryBtn: {
+    width: "100%",
+    paddingVertical: 12,
+    marginTop: 10,
+    borderRadius: 14,
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#e2e8f0",
+    backgroundColor: "#f8fafc",
+  },
+  modalSecondaryText: {
+    color: "#64748b",
     fontSize: 14,
     fontWeight: "600",
   },

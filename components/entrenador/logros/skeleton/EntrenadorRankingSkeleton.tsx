@@ -15,7 +15,7 @@ interface PulseBoxProps {
   style?: ViewStyle | ViewStyle[];
 }
 
-function PulseBox({
+export function PulseBox({
   width = "100%",
   height = 16,
   borderRadius = 8,
@@ -59,6 +59,57 @@ function PulseBox({
   );
 }
 
+export function RankingListSkeleton() {
+  const { colors } = useTheme();
+
+  return (
+    <View style={styles.rankList}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <View
+          key={i}
+          style={[
+            styles.rankCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          {/* Medalla o número de posición */}
+          <PulseBox width={26} height={26} borderRadius={13} />
+
+          {/* Avatar / Escudo */}
+          <PulseBox
+            width={36}
+            height={36}
+            borderRadius={18}
+            style={{ marginHorizontal: 10 }}
+          />
+
+          {/* Información del atleta o club */}
+          <View style={styles.infoCol}>
+            <PulseBox width="65%" height={14} borderRadius={4} />
+            <PulseBox
+              width="45%"
+              height={10}
+              borderRadius={4}
+              style={{ marginTop: 6 }}
+            />
+          </View>
+
+          {/* Columna de puntos */}
+          <View style={styles.puntosCol}>
+            <PulseBox width={34} height={18} borderRadius={4} />
+            <PulseBox
+              width={18}
+              height={10}
+              borderRadius={3}
+              style={{ marginTop: 4 }}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function EntrenadorRankingSkeleton() {
   const { colors } = useTheme();
 
@@ -89,50 +140,7 @@ export default function EntrenadorRankingSkeleton() {
       </View>
 
       {/* LISTADO DE TARJETAS DE RANKING */}
-      <View style={styles.rankList}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <View
-            key={i}
-            style={[
-              styles.rankCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            {/* Medalla o número de posición */}
-            <PulseBox width={26} height={26} borderRadius={13} />
-
-            {/* Avatar / Escudo */}
-            <PulseBox
-              width={36}
-              height={36}
-              borderRadius={18}
-              style={{ marginHorizontal: 10 }}
-            />
-
-            {/* Información del atleta o club */}
-            <View style={styles.infoCol}>
-              <PulseBox width="65%" height={14} borderRadius={4} />
-              <PulseBox
-                width="45%"
-                height={10}
-                borderRadius={4}
-                style={{ marginTop: 6 }}
-              />
-            </View>
-
-            {/* Columna de puntos */}
-            <View style={styles.puntosCol}>
-              <PulseBox width={34} height={18} borderRadius={4} />
-              <PulseBox
-                width={18}
-                height={10}
-                borderRadius={3}
-                style={{ marginTop: 4 }}
-              />
-            </View>
-          </View>
-        ))}
-      </View>
+      <RankingListSkeleton />
     </View>
   );
 }

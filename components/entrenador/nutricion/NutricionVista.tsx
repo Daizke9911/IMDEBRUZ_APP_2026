@@ -9,7 +9,6 @@ import {
   Modal,
   TextInput,
   FlatList,
-  Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/ThemeContext";
@@ -167,20 +166,6 @@ export default function NutricionVista() {
     }
   };
 
-  const handleDescargarReportePdf = () => {
-    if (!atletaSeleccionado) {
-      notify.warning(
-        "Atleta no seleccionado",
-        "Selecciona un atleta para emitir el reporte.",
-      );
-      return;
-    }
-    const url = NutricionApiService.obtenerUrlReportePdf(atletaSeleccionado.id);
-    Linking.openURL(url).catch(() => {
-      notify.error("Error", "No se pudo abrir el visor del reporte PDF.");
-    });
-  };
-
   const handleGuardarEvaluacion = async () => {
     if (!atletaSeleccionado) return;
     const p = parseFloat(pesoKg);
@@ -333,20 +318,6 @@ export default function NutricionVista() {
         <>
           {/* BOTONES DE ACCIÓN DE CABECERA */}
           <View style={styles.headerBar}>
-            {/* REPORTE PDF */}
-            <TouchableOpacity
-              style={[
-                styles.btnHeader,
-                { backgroundColor: "#dc2626" },
-                !atletaSeleccionado && { opacity: 0.5 },
-              ]}
-              disabled={!atletaSeleccionado}
-              onPress={handleDescargarReportePdf}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="document-text" size={15} color="#ffffff" />
-            </TouchableOpacity>
-
             {/* NUEVO PLAN */}
             <TouchableOpacity
               style={[styles.btnHeader, { backgroundColor: colors.primary }]}
@@ -1742,35 +1713,6 @@ export default function NutricionVista() {
                   </Text>
                 </View>
               </View>
-
-              <View
-                style={[
-                  styles.guiaStepItem,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.stepNumberBadge,
-                    { backgroundColor: "#dc2626" },
-                  ]}
-                >
-                  <Text style={styles.stepNumberText}>5</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.stepTitle, { color: colors.text }]}>
-                    Exporta Reportes en PDF
-                  </Text>
-                  <Text style={[styles.stepDesc, { color: colors.subtext }]}>
-                    Pulsa el botón rojo con el ícono de documento en la barra
-                    superior para generar y descargar instantáneamente el
-                    informe antropométrico y nutricional del atleta.
-                  </Text>
-                </View>
-              </View>
             </ScrollView>
 
             <View
@@ -1962,7 +1904,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   btnGuiaHeader: {
-    flex: 0.8,
+    flex: 1,
   },
   btnHeaderText: { color: "#ffffff", fontSize: 11.5, fontWeight: "bold" },
 

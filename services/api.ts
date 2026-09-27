@@ -9,6 +9,7 @@ export const api = axios.create({
     Accept: "application/json",
     "X-App-Platform": "ReactNativeApp",
   },
+  timeout: 60000,
 });
 
 // Métodos universales para gestionar el token en Web (localStorage) y Móvil (SecureStore)

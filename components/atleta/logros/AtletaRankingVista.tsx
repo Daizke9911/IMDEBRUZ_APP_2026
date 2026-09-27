@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -23,7 +23,11 @@ export default function AtletaRankingVista() {
   const [anioSeleccionado, setAnioSeleccionado] = useState<string>("");
 
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [atletas, setAtletas] = useState<RankingAtleta[]>([]);
+
+  // Identificador para descartar respuestas obsoletas (race conditions)
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     const loadAnios = async () => {
@@ -38,24 +42,31 @@ export default function AtletaRankingVista() {
   }, []);
 
   const fetchRankingData = async (silencioso = false) => {
+    const myId = ++requestIdRef.current;
     try {
       if (!silencioso) setLoading(true);
       const anio = anioSeleccionado || undefined;
 
       if (tipoActivo === "global") {
         const res = await rankingService.getAtletasGlobal(anio);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       } else if (tipoActivo === "companeros") {
         const res = await rankingService.getAtletaCompaneros(anio);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       } else if (tipoActivo === "club") {
         const res = await rankingService.getAtletaClub(anio);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       }
     } catch (err) {
       console.error("Error cargando ranking:", err);
     } finally {
-      if (!silencioso) setLoading(false);
+      if (myId === requestIdRef.current && !silencioso) {
+        setLoading(false);
+        setHasLoadedOnce(true);
+      }
     }
   };
 
@@ -87,6 +98,11 @@ export default function AtletaRankingVista() {
     return "No hay atletas clasificados para los filtros seleccionados.";
   };
 
+  // 👇 Skeleton completo solo la primera vez que se monta la vista
+  if (!hasLoadedOnce && loading) {
+    return <AtletaRankingSkeleton />;
+  }
+
   return (
     <ScrollView
       style={styles.container}
@@ -94,26 +110,53 @@ export default function AtletaRankingVista() {
       showsVerticalScrollIndicator={false}
       refreshControl={refreshControl}
     >
-      {loading && atletas.length === 0 ? (
-        <AtletaRankingSkeleton />
-      ) : (
-        <>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            Tabla de Clasificación
-          </Text>
+      <Text style={[styles.headerTitle, { color: colors.text }]}>
+        Tabla de Clasificación
+      </Text>
 
-          {/* SELECTOR DE AÑO */}
-          <View style={styles.filtroAnioWrapper}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.aniosScroll}
+      {/* SELECTOR DE AÑO */}
+      <View style={styles.filtroAnioWrapper}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.aniosScroll}
+        >
+          <TouchableOpacity
+            onPress={() => setAnioSeleccionado("")}
+            style={[
+              styles.anioChip,
+              anioSeleccionado === ""
+                ? {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  }
+                : {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.border,
+                  },
+            ]}
+          >
+            <Text
+              style={[
+                styles.anioText,
+                {
+                  color: anioSeleccionado === "" ? "#ffffff" : colors.text,
+                },
+              ]}
             >
+              Histórico
+            </Text>
+          </TouchableOpacity>
+
+          {anios.map((anio) => {
+            const isSelected = anioSeleccionado === String(anio);
+            return (
               <TouchableOpacity
-                onPress={() => setAnioSeleccionado("")}
+                key={anio}
+                onPress={() => setAnioSeleccionado(String(anio))}
                 style={[
                   styles.anioChip,
-                  anioSeleccionado === ""
+                  isSelected
                     ? {
                         backgroundColor: colors.primary,
                         borderColor: colors.primary,
@@ -127,256 +170,209 @@ export default function AtletaRankingVista() {
                 <Text
                   style={[
                     styles.anioText,
-                    {
-                      color: anioSeleccionado === "" ? "#ffffff" : colors.text,
-                    },
+                    { color: isSelected ? "#ffffff" : colors.text },
                   ]}
                 >
-                  Histórico
+                  {anio}
                 </Text>
               </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-              {anios.map((anio) => {
-                const isSelected = anioSeleccionado === String(anio);
-                return (
-                  <TouchableOpacity
-                    key={anio}
-                    onPress={() => setAnioSeleccionado(String(anio))}
-                    style={[
-                      styles.anioChip,
-                      isSelected
-                        ? {
-                            backgroundColor: colors.primary,
-                            borderColor: colors.primary,
-                          }
-                        : {
-                            backgroundColor: colors.inputBg,
-                            borderColor: colors.border,
-                          },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.anioText,
-                        { color: isSelected ? "#ffffff" : colors.text },
-                      ]}
-                    >
-                      {anio}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* TABS DE ÁMBITO */}
-          <View
-            style={[styles.tabsContainer, { borderBottomColor: colors.border }]}
+      {/* TABS DE ÁMBITO */}
+      <View
+        style={[styles.tabsContainer, { borderBottomColor: colors.border }]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.tabButton,
+            tipoActivo === "global" && {
+              borderBottomColor: colors.primary,
+              borderBottomWidth: 2.5,
+            },
+          ]}
+          onPress={() => setTipoActivo("global")}
+        >
+          <Ionicons
+            name="trophy-outline"
+            size={14}
+            color={tipoActivo === "global" ? colors.primary : colors.subtext}
+          />
+          <Text
+            style={[
+              styles.tabText,
+              {
+                color:
+                  tipoActivo === "global" ? colors.primary : colors.subtext,
+                fontWeight: tipoActivo === "global" ? "700" : "500",
+              },
+            ]}
           >
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                tipoActivo === "global" && {
-                  borderBottomColor: colors.primary,
-                  borderBottomWidth: 2.5,
-                },
-              ]}
-              onPress={() => setTipoActivo("global")}
-            >
-              <Ionicons
-                name="trophy-outline"
-                size={14}
-                color={
-                  tipoActivo === "global" ? colors.primary : colors.subtext
-                }
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  {
-                    color:
-                      tipoActivo === "global" ? colors.primary : colors.subtext,
-                    fontWeight: tipoActivo === "global" ? "700" : "500",
-                  },
-                ]}
-              >
-                Top General
-              </Text>
-            </TouchableOpacity>
+            Top General
+          </Text>
+        </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                tipoActivo === "companeros" && {
-                  borderBottomColor: colors.primary,
-                  borderBottomWidth: 2.5,
-                },
-              ]}
-              onPress={() => setTipoActivo("companeros")}
-            >
-              <Ionicons
-                name="people-outline"
-                size={14}
-                color={
-                  tipoActivo === "companeros" ? colors.primary : colors.subtext
-                }
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  {
-                    color:
-                      tipoActivo === "companeros"
-                        ? colors.primary
-                        : colors.subtext,
-                    fontWeight: tipoActivo === "companeros" ? "700" : "500",
-                  },
-                ]}
-              >
-                Mis Compañeros
-              </Text>
-            </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.tabButton,
+            tipoActivo === "companeros" && {
+              borderBottomColor: colors.primary,
+              borderBottomWidth: 2.5,
+            },
+          ]}
+          onPress={() => setTipoActivo("companeros")}
+        >
+          <Ionicons
+            name="people-outline"
+            size={14}
+            color={
+              tipoActivo === "companeros" ? colors.primary : colors.subtext
+            }
+          />
+          <Text
+            style={[
+              styles.tabText,
+              {
+                color:
+                  tipoActivo === "companeros" ? colors.primary : colors.subtext,
+                fontWeight: tipoActivo === "companeros" ? "700" : "500",
+              },
+            ]}
+          >
+            Mis Compañeros
+          </Text>
+        </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                tipoActivo === "club" && {
-                  borderBottomColor: colors.primary,
-                  borderBottomWidth: 2.5,
-                },
-              ]}
-              onPress={() => setTipoActivo("club")}
-            >
-              <Ionicons
-                name="shield-outline"
-                size={14}
-                color={tipoActivo === "club" ? colors.primary : colors.subtext}
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  {
-                    color:
-                      tipoActivo === "club" ? colors.primary : colors.subtext,
-                    fontWeight: tipoActivo === "club" ? "700" : "500",
-                  },
-                ]}
-              >
-                Mi Club
-              </Text>
-            </TouchableOpacity>
-          </View>
+        <TouchableOpacity
+          style={[
+            styles.tabButton,
+            tipoActivo === "club" && {
+              borderBottomColor: colors.primary,
+              borderBottomWidth: 2.5,
+            },
+          ]}
+          onPress={() => setTipoActivo("club")}
+        >
+          <Ionicons
+            name="shield-outline"
+            size={14}
+            color={tipoActivo === "club" ? colors.primary : colors.subtext}
+          />
+          <Text
+            style={[
+              styles.tabText,
+              {
+                color: tipoActivo === "club" ? colors.primary : colors.subtext,
+                fontWeight: tipoActivo === "club" ? "700" : "500",
+              },
+            ]}
+          >
+            Mi Club
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-          {/* RESULTADOS */}
-          {loading ? (
-            <AtletaRankingSkeleton soloTarjetas />
-          ) : atletas.length === 0 ? (
+      {/* RESULTADOS */}
+      {loading ? (
+        <AtletaRankingSkeleton soloTarjetas />
+      ) : atletas.length === 0 ? (
+        <View
+          style={[
+            styles.emptyContainer,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons
+            name="bar-chart-outline"
+            size={36}
+            color={colors.subtext}
+            style={{ opacity: 0.5, marginBottom: 8 }}
+          />
+          <Text style={[styles.emptyText, { color: colors.subtext }]}>
+            {getEmptyMessage()}
+          </Text>
+        </View>
+      ) : (
+        atletas.map((atleta, index) => {
+          const posicion = index + 1;
+          const esPodio = posicion <= 3;
+          const persona = atleta.persona;
+
+          return (
             <View
+              key={atleta.id}
               style={[
-                styles.emptyContainer,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                styles.rankCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: esPodio
+                    ? getMedalColor(posicion)
+                    : colors.border,
+                },
               ]}
             >
-              <Ionicons
-                name="bar-chart-outline"
-                size={36}
-                color={colors.subtext}
-                style={{ opacity: 0.5, marginBottom: 8 }}
-              />
-              <Text style={[styles.emptyText, { color: colors.subtext }]}>
-                {getEmptyMessage()}
-              </Text>
-            </View>
-          ) : (
-            atletas.map((atleta, index) => {
-              const posicion = index + 1;
-              const esPodio = posicion <= 3;
-              const persona = atleta.persona;
+              <View style={styles.rankBadge}>
+                {esPodio ? (
+                  <Ionicons
+                    name="medal"
+                    size={26}
+                    color={getMedalColor(posicion)}
+                  />
+                ) : (
+                  <Text style={[styles.rankNumber, { color: colors.subtext }]}>
+                    #{posicion}
+                  </Text>
+                )}
+              </View>
 
-              return (
-                <View
-                  key={atleta.id}
-                  style={[
-                    styles.rankCard,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: esPodio
-                        ? getMedalColor(posicion)
-                        : colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.rankBadge}>
-                    {esPodio ? (
-                      <Ionicons
-                        name="medal"
-                        size={26}
-                        color={getMedalColor(posicion)}
-                      />
-                    ) : (
-                      <Text
-                        style={[styles.rankNumber, { color: colors.subtext }]}
-                      >
-                        #{posicion}
-                      </Text>
-                    )}
-                  </View>
-
-                  <View
-                    style={[
-                      styles.avatarPlaceholder,
-                      { backgroundColor: colors.primary + "15" },
-                    ]}
+              <View
+                style={[
+                  styles.avatarPlaceholder,
+                  { backgroundColor: colors.primary + "15" },
+                ]}
+              >
+                {persona?.foto_perfil ? (
+                  <Image
+                    source={{ uri: persona.foto_perfil }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <Text
+                    style={[styles.avatarInitials, { color: colors.primary }]}
                   >
-                    {persona?.foto_perfil ? (
-                      <Image
-                        source={{ uri: persona.foto_perfil }}
-                        style={styles.avatar}
-                      />
-                    ) : (
-                      <Text
-                        style={[
-                          styles.avatarInitials,
-                          { color: colors.primary },
-                        ]}
-                      >
-                        {persona
-                          ? `${persona.nombre[0]}${persona.apellido[0]}`
-                          : "AT"}
-                      </Text>
-                    )}
-                  </View>
+                    {persona
+                      ? `${persona.nombre[0]}${persona.apellido[0]}`
+                      : "AT"}
+                  </Text>
+                )}
+              </View>
 
-                  <View style={styles.infoCol}>
-                    <Text
-                      style={[styles.nombre, { color: colors.text }]}
-                      numberOfLines={1}
-                    >
-                      {persona?.nombre} {persona?.apellido}
-                    </Text>
-                    <Text style={[styles.subInfo, { color: colors.subtext }]}>
-                      {atleta.total_logros}{" "}
-                      {atleta.total_logros === 1 ? "éxito" : "éxitos"} logrados
-                    </Text>
-                  </View>
+              <View style={styles.infoCol}>
+                <Text
+                  style={[styles.nombre, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  {persona?.nombre} {persona?.apellido}
+                </Text>
+                <Text style={[styles.subInfo, { color: colors.subtext }]}>
+                  {atleta.total_logros}{" "}
+                  {atleta.total_logros === 1 ? "éxito" : "éxitos"} logrados
+                </Text>
+              </View>
 
-                  <View style={styles.puntosCol}>
-                    <Text
-                      style={[styles.puntosValor, { color: colors.primary }]}
-                    >
-                      {atleta.puntos_totales}
-                    </Text>
-                    <Text
-                      style={[styles.puntosLabel, { color: colors.subtext }]}
-                    >
-                      pts
-                    </Text>
-                  </View>
-                </View>
-              );
-            })
-          )}
-        </>
+              <View style={styles.puntosCol}>
+                <Text style={[styles.puntosValor, { color: colors.primary }]}>
+                  {atleta.puntos_totales}
+                </Text>
+                <Text style={[styles.puntosLabel, { color: colors.subtext }]}>
+                  pts
+                </Text>
+              </View>
+            </View>
+          );
+        })
       )}
     </ScrollView>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -15,7 +15,9 @@ import {
 } from "@/services/ranking.service";
 import { useTheme } from "@/context/ThemeContext";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
-import EntrenadorRankingSkeleton from "./skeleton/EntrenadorRankingSkeleton";
+import EntrenadorRankingSkeleton, {
+  RankingListSkeleton,
+} from "./skeleton/EntrenadorRankingSkeleton";
 
 type TipoRanking =
   | "atletas_global"
@@ -31,8 +33,12 @@ export default function EntrenadorRankingVista() {
   const [anioSeleccionado, setAnioSeleccionado] = useState<string>("");
 
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [atletas, setAtletas] = useState<RankingAtleta[]>([]);
   const [clubes, setClubes] = useState<RankingClub[]>([]);
+
+  // Identificador para descartar respuestas obsoletas (race conditions)
+  const requestIdRef = useRef(0);
 
   // Cargar lista de años disponibles
   useEffect(() => {
@@ -49,27 +55,35 @@ export default function EntrenadorRankingVista() {
 
   // Cargar datos según la pestaña y el año seleccionado
   const fetchRankingData = async (silencioso = false) => {
+    const myId = ++requestIdRef.current;
     try {
       if (!silencioso) setLoading(true);
       const anioFiltro = anioSeleccionado || undefined;
 
       if (tipoActivo === "mis_atletas") {
         const res = await rankingService.getMisAtletas(anioFiltro);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       } else if (tipoActivo === "atletas_global") {
         const res = await rankingService.getAtletasGlobal(anioFiltro);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       } else if (tipoActivo === "atletas_club") {
         const res = await rankingService.getAtletasClub(anioFiltro);
+        if (myId !== requestIdRef.current) return;
         setAtletas(res.data);
       } else if (tipoActivo === "clubes_global") {
         const res = await rankingService.getClubesGlobal(anioFiltro);
+        if (myId !== requestIdRef.current) return;
         setClubes(res.data);
       }
     } catch (err) {
       console.error("Error cargando ranking:", err);
     } finally {
-      if (!silencioso) setLoading(false);
+      if (myId === requestIdRef.current && !silencioso) {
+        setLoading(false);
+        setHasLoadedOnce(true);
+      }
     }
   };
 
@@ -94,7 +108,8 @@ export default function EntrenadorRankingVista() {
 
   const esModoClubes = tipoActivo === "clubes_global";
 
-  if (loading && atletas.length === 0 && clubes.length === 0) {
+  // 👇 Skeleton completo solo la primera vez que se monta la vista
+  if (!hasLoadedOnce && loading) {
     return <EntrenadorRankingSkeleton />;
   }
 
@@ -318,47 +333,7 @@ export default function EntrenadorRankingVista() {
 
       {/* CONTENIDO DEL RANKING */}
       {loading ? (
-        <View style={styles.rankListPlaceholder}>
-          {[1, 2, 3, 4].map((i) => (
-            <View
-              key={i}
-              style={[
-                styles.rankCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  opacity: 0.6,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.avatarPlaceholder,
-                  { backgroundColor: colors.inputBg },
-                ]}
-              />
-              <View style={styles.infoCol}>
-                <View
-                  style={{
-                    backgroundColor: colors.inputBg,
-                    width: "60%",
-                    height: 14,
-                    borderRadius: 4,
-                  }}
-                />
-                <View
-                  style={{
-                    backgroundColor: colors.inputBg,
-                    width: "40%",
-                    height: 10,
-                    borderRadius: 4,
-                    marginTop: 6,
-                  }}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
+        <RankingListSkeleton />
       ) : esModoClubes ? (
         clubes.length === 0 ? (
           <View

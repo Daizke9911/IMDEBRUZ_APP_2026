@@ -15,7 +15,7 @@ interface PulseBoxProps {
   style?: ViewStyle | ViewStyle[];
 }
 
-function PulseBox({
+export function PulseBox({
   width = "100%",
   height = 16,
   borderRadius = 8,

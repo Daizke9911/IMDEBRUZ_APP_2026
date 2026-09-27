@@ -388,7 +388,8 @@ function CustomTabBar({
 export default function PanelLayout() {
   const notify = useAlert();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const statusBarStyle = isDark ? "light" : "dark";
 
   const [rolActivo, setRolActivo] = useState<string | null>(null);
   const [rolesDisponibles, setRolesDisponibles] = useState<string[]>([]);
@@ -521,7 +522,11 @@ export default function PanelLayout() {
           backgroundColor: colors.background,
         }}
       >
-        <StatusBar style="light" translucent backgroundColor="transparent" />
+        <StatusBar
+          style={statusBarStyle}
+          translucent
+          backgroundColor="transparent"
+        />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -534,7 +539,11 @@ export default function PanelLayout() {
 
   return (
     <>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+      <StatusBar
+        style={statusBarStyle}
+        translucent
+        backgroundColor="transparent"
+      />
 
       <Tabs
         key={rolActivo ?? "default"}

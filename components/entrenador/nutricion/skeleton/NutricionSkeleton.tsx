@@ -74,11 +74,10 @@ export default function NutricionSkeleton({
       {!soloDashboard && (
         <>
           <View style={styles.headerBar}>
-            <PulseBox width="18%" height={38} borderRadius={10} />
-            <PulseBox width="18%" height={38} borderRadius={10} />
-            <PulseBox width="18%" height={38} borderRadius={10} />
-            <PulseBox width="28%" height={38} borderRadius={10} />
-            <PulseBox width="14%" height={38} borderRadius={10} />
+            <PulseBox height={38} borderRadius={10} style={{ flex: 1 }} />
+            <PulseBox height={38} borderRadius={10} style={{ flex: 1 }} />
+            <PulseBox height={38} borderRadius={10} style={{ flex: 1 }} />
+            <PulseBox height={38} borderRadius={10} style={{ flex: 0.8 }} />
           </View>
 
           <View
@@ -222,8 +221,7 @@ const styles = StyleSheet.create({
   container: { width: "100%", gap: 10, paddingBottom: 20 },
   headerBar: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    gap: 6,
     marginBottom: 2,
   },
   card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 6 },
