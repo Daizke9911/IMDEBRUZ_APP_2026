@@ -4,7 +4,7 @@
     "slug": "imdebruz_app_2026",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/olympus_logo_borde_blanco.png",
+    "icon": "./assets/images/logo_olympus_icon_apk.png",
     "scheme": "imdebruzapp2026",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -12,9 +12,10 @@
       "supportsTablet": true
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
-        "foregroundImage": "./assets/images/olympus_logo_borde_blanco.png"
+        "backgroundColor": "#1B365D",
+        "foregroundImage": "./assets/images/logo_olympus_icon_apk.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -22,14 +23,14 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/olympus_logo_borde_blanco.png"
+      "favicon": "./assets/images/logo_olympus_icon_apk.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/olympus_logo_borde_blanco.png",
+          "image": "./assets/images/logo_olympus_icon_apk.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
