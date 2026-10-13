@@ -19,6 +19,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthService } from "@/services/auth.service";
+import { removeToken } from "@/services/api";
 
 type ModalVariant = "success" | "error" | "confirm";
 
@@ -221,7 +222,7 @@ export default function CambiarClaveScreen() {
           "Tu clave de acceso ha sido actualizada correctamente. Serás redirigido al inicio de sesión para ingresar con tu nueva clave.",
         primaryText: "Continuar",
         onPrimary: async () => {
-          await SecureStore.deleteItemAsync("userToken");
+          await removeToken();
           await AsyncStorage.clear();
           router.replace("/(auth)/login");
         },
@@ -254,7 +255,7 @@ export default function CambiarClaveScreen() {
       primaryText: "Sí, salir",
       secondaryText: "Continuar aquí",
       onPrimary: async () => {
-        await SecureStore.deleteItemAsync("userToken");
+        await removeToken();
         await AsyncStorage.clear();
         router.replace("/(auth)/login");
       },

@@ -8,6 +8,7 @@ import AgendaAnualView from "@/components/entrenador/agenda/AgendaAnualVista";
 import AtletasView from "@/components/entrenador/atletas/AtletasVista";
 import ClubVista from "@/components/entrenador/club/ClubVista";
 import NutricionVista from "@/components/entrenador/nutricion/NutricionVista";
+import FisicoVista from "@/components/entrenador/fisico/FisicoVista";
 
 type SeccionGestion = "nutricion" | "fisicos" | "agenda" | "atletas" | "club";
 
@@ -44,22 +45,8 @@ export default function GestionScreen() {
         {/* VISTA DE PLANES NUTRICIONALES */}
         {seccionActiva === "nutricion" && <NutricionVista />}
 
-        {seccionActiva === "fisicos" && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Planes Físicos y Rutinas
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-              Carga de microciclos, ejercicios de fuerza, resistencia y
-              velocidad.
-            </Text>
-          </View>
-        )}
+        {/* VISTA DE PLANES FÍSICOS */}
+        {seccionActiva === "fisicos" && <FisicoVista />}
       </ScrollView>
     </LinearGradient>
   );

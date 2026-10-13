@@ -14,6 +14,7 @@ import MotivacionView from "@/components/atleta/motivacion/MotivacionVista";
 import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 import { useTheme } from "@/context/ThemeContext";
 import AtletaNutricionVista from "@/components/atleta/nutricion/AtletaNutricionVista";
+import AtletaPlanFisicoVista from "@/components/atleta/fisico/AtletaPlanFisicoVista";
 
 import LogrosPersonalesView from "@/components/entrenador/logros/LogrosPersonalesVista";
 import LogrosClubView from "@/components/entrenador/logros/LogrosClubVista";
@@ -77,22 +78,7 @@ export default function ProgresoScreen() {
           <>
             {seccionActiva === "motivacion" && <MotivacionView />}
 
-            {seccionActiva === "fisico" && (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  Plan de Entrenamiento Físico
-                </Text>
-                <Text style={[styles.cardDesc, { color: colors.subtext }]}>
-                  Aquí se mostrarán tus microciclos, series y ejercicios
-                  asignados.
-                </Text>
-              </View>
-            )}
+            {seccionActiva === "fisico" && <AtletaPlanFisicoVista />}
 
             {seccionActiva === "nutricional" && <AtletaNutricionVista />}
             {seccionActiva === "logros" && <AtletaLogrosVista />}

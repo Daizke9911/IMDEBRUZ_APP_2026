@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { MotivacionService } from "@/services/motivacion.service";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 // Frases de respaldo por si el servidor de Laravel no está disponible
 const frasesRespaldo = [
@@ -33,7 +34,21 @@ export default function FraseAtleta() {
     const cargarFrasesDesdeBackend = async () => {
       try {
         const data = await MotivacionService.fraseAleatoria();
-        if (data && (data.frase || data.texto)) {
+
+        // El backend puede enviar una lista completa de frases activas en data.data o directamente en data
+        const items = Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data)
+          ? data
+          : null;
+
+        if (items && items.length > 0) {
+          const frasesFormateadas = items.map((item: any) => ({
+            texto: item.frase || item.texto,
+            autor: item.autor || "Anónimo",
+          }));
+          setListaFrases(frasesFormateadas);
+        } else if (data && (data.frase || data.texto)) {
           setListaFrases([
             {
               texto: data.frase || data.texto,
@@ -64,7 +79,19 @@ export default function FraseAtleta() {
   if (cargando) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="small" color="#FFF" />
+        <Skeleton
+          width="85%"
+          height={16}
+          borderRadius={6}
+          style={{ marginBottom: 8 }}
+        />
+        <Skeleton
+          width="60%"
+          height={14}
+          borderRadius={6}
+          style={{ marginBottom: 10 }}
+        />
+        <Skeleton width="30%" height={12} borderRadius={4} />
       </View>
     );
   }

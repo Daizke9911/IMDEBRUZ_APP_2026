@@ -21,6 +21,10 @@ export const MotivacionService = {
     const { data } = await api.get("/frase-aleatoria");
     return data;
   },
+  obtenerFrases: async () => {
+    const { data } = await api.get("/frases-motivacionales");
+    return data;
+  },
   getEstadisticasAtleta: async (payload: EstadisticasParams) => {
     const { data } = await api.get("/motivacion/atleta/estadisticas", {
       params: payload,
