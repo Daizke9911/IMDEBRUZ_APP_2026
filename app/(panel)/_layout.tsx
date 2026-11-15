@@ -247,6 +247,7 @@ function CustomTabBar({
   rolActivo,
   avatarUrl,
 }: CustomTabBarExtendedProps) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const bottomInset = Math.max(insets.bottom, 8);
@@ -273,7 +274,7 @@ function CustomTabBar({
     };
   }, []);
 
-  if (keyboardVisible) {
+  if (keyboardVisible || !state) {
     return null;
   }
 
@@ -338,11 +339,12 @@ function CustomTabBar({
       ]}
     >
       {visibleRoutes.map((route) => {
-        const { options } = descriptors[route.key];
+        const descriptor = descriptors?.[route.key];
+        const options = descriptor?.options;
         const isFocused = state.routes[state.index]?.key === route.key;
         const iconName = getIconName(route.name, isFocused);
         const label =
-          options.tabBarLabel !== undefined
+          options?.tabBarLabel !== undefined
             ? String(options.tabBarLabel)
             : getLabel(route.name);
 
@@ -359,14 +361,18 @@ function CustomTabBar({
             return;
           }
 
-          const event = navigation.emit({
-            type: "tabPress",
-            target: route.key,
-            canPreventDefault: true,
-          });
+          if (navigation?.emit) {
+            const event = navigation.emit({
+              type: "tabPress",
+              target: route.key,
+              canPreventDefault: true,
+            });
 
-          if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name);
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          } else if (!isFocused) {
+            router.navigate(`/(panel)/${route.name}` as any);
           }
         };
 
@@ -391,7 +397,7 @@ export default function PanelLayout() {
   const { colors, isDark } = useTheme();
   const statusBarStyle = isDark ? "light" : "dark";
 
-  const [rolActivo, setRolActivo] = useState<string | null>(null);
+  const [rolActivo, setRolActivo] = useState<string>("atleta");
   const [rolesDisponibles, setRolesDisponibles] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -493,6 +499,11 @@ export default function PanelLayout() {
     }
   };
 
+  const esEntrenador = rolActivo === "entrenador";
+  const tieneDobleRol =
+    rolesDisponibles.includes("entrenador") &&
+    rolesDisponibles.includes("atleta");
+
   const handleCambiarRol = async () => {
     const nuevoRol = esEntrenador ? "atleta" : "entrenador";
     await AsyncStorage.setItem("rol_activo", nuevoRol);
@@ -506,10 +517,19 @@ export default function PanelLayout() {
       }.`,
     );
 
-    router.replace({
+    router.navigate({
       pathname: "/(panel)/dashboard",
       params: { modo: nuevoRol, ts: Date.now() },
     });
+  };
+
+  const navegarDesdeMenu = (
+    ruta: "/(panel)/apariencia" | "/(panel)/seguridad" | "/(panel)/informacion",
+  ) => {
+    setMenuLateralVisible(false);
+    setTimeout(() => {
+      router.navigate(ruta);
+    }, 100);
   };
 
   if (loading) {
@@ -532,11 +552,6 @@ export default function PanelLayout() {
     );
   }
 
-  const esEntrenador = rolActivo === "entrenador";
-  const tieneDobleRol =
-    rolesDisponibles.includes("entrenador") &&
-    rolesDisponibles.includes("atleta");
-
   return (
     <>
       <StatusBar
@@ -546,12 +561,12 @@ export default function PanelLayout() {
       />
 
       <Tabs
-        key={rolActivo ?? "default"}
+        backBehavior="history"
         tabBar={(props) => (
           <CustomTabBar
             {...props}
             onOpenSubmenu={abrirSubmenu}
-            rolActivo={rolActivo || "atleta"}
+            rolActivo={rolActivo}
             avatarUrl={avatarUrl}
           />
         )}
@@ -585,7 +600,6 @@ export default function PanelLayout() {
           options={{
             title: "Gestión Deportiva",
             tabBarLabel: "Gestión",
-            href: esEntrenador ? "/(panel)/gestion" : null,
           }}
         />
 
@@ -602,7 +616,6 @@ export default function PanelLayout() {
           options={{
             title: "Asistente Deportivo",
             tabBarLabel: "ChatBot",
-            href: !esEntrenador ? "/(panel)/chatbot" : null,
           }}
         />
 
@@ -614,12 +627,11 @@ export default function PanelLayout() {
           }}
         />
 
-        {/* Pantallas sin pestaña inferior directa */}
+        {/* Pantallas sin pestaña inferior directa (filtradas en CustomTabBar) */}
         <Tabs.Screen
           name="apariencia"
           options={{
             title: "Apariencia",
-            href: null,
           }}
         />
 
@@ -627,17 +639,20 @@ export default function PanelLayout() {
           name="seguridad"
           options={{
             title: "Seguridad",
-            href: null,
           }}
         />
 
-        <Tabs.Screen name="estadisticas" options={{ href: null }} />
+        <Tabs.Screen
+          name="estadisticas"
+          options={{
+            title: "Estadísticas",
+          }}
+        />
 
         <Tabs.Screen
           name="informacion"
           options={{
             title: "Información del Sistema",
-            href: null,
           }}
         />
       </Tabs>
@@ -685,7 +700,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/gestion",
                         params: { seccion: "atletas" },
                       });
@@ -725,7 +740,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/gestion",
                         params: { seccion: "agenda" },
                       });
@@ -765,7 +780,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/gestion",
                         params: { seccion: "club" },
                       });
@@ -805,7 +820,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/gestion",
                         params: { seccion: "nutricion" },
                       });
@@ -845,7 +860,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/gestion",
                         params: { seccion: "fisicos" },
                       });
@@ -898,7 +913,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "personales" },
                       });
@@ -938,7 +953,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "atletas" },
                       });
@@ -978,7 +993,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "club" },
                       });
@@ -1018,7 +1033,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "estadisticas" },
                       });
@@ -1071,7 +1086,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "fisico" },
                       });
@@ -1111,7 +1126,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "nutricional" },
                       });
@@ -1151,7 +1166,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "motivacion" },
                       });
@@ -1191,7 +1206,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "logros" },
                       });
@@ -1231,7 +1246,7 @@ export default function PanelLayout() {
                     ]}
                     onPress={() => {
                       setModalSubmenuVisible(false);
-                      router.push({
+                      router.navigate({
                         pathname: "/(panel)/progreso",
                         params: { seccion: "ranking" },
                       });
@@ -1357,10 +1372,7 @@ export default function PanelLayout() {
               {/* BOTÓN APARIENCIA */}
               <TouchableOpacity
                 style={styles.drawerItem}
-                onPress={() => {
-                  setMenuLateralVisible(false);
-                  router.push("/(panel)/apariencia");
-                }}
+                onPress={() => navegarDesdeMenu("/(panel)/apariencia")}
               >
                 <View
                   style={[
@@ -1382,10 +1394,7 @@ export default function PanelLayout() {
               {/* BOTÓN SEGURIDAD */}
               <TouchableOpacity
                 style={styles.drawerItem}
-                onPress={() => {
-                  setMenuLateralVisible(false);
-                  router.push("/(panel)/seguridad");
-                }}
+                onPress={() => navegarDesdeMenu("/(panel)/seguridad")}
               >
                 <View
                   style={[
@@ -1407,10 +1416,7 @@ export default function PanelLayout() {
               {/* BOTÓN INFORMACIÓN */}
               <TouchableOpacity
                 style={styles.drawerItem}
-                onPress={() => {
-                  setMenuLateralVisible(false);
-                  router.push("/(panel)/informacion");
-                }}
+                onPress={() => navegarDesdeMenu("/(panel)/informacion")}
               >
                 <View
                   style={[
