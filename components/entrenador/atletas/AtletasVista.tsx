@@ -1,20 +1,21 @@
-import React, { useEffect, useState, useCallback } from "react";
+import { useAlert } from "@/context/AlertContext";
+import { useTheme } from "@/context/ThemeContext";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { AtletaApiService, AtletaItem } from "@/services/atleta.service";
+import { descargarYCompartirPdf } from "@/utils/pdfDownloader";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
   ActivityIndicator,
   Modal,
   ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { useTheme } from "@/context/ThemeContext";
-import { useAlert } from "@/context/AlertContext";
-import { AtletaApiService, AtletaItem } from "@/services/atleta.service";
-import { descargarYCompartirPdf } from "@/utils/pdfDownloader";
-import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import AtletaDetalleModal from "./AtletaDetalleModal";
 import AtletaFormModal from "./AtletaFormModal";
 import AtletasSkeleton from "./skeleton/AtletasSkeleton";
@@ -97,6 +98,17 @@ export default function AtletasView() {
   const abrirModalEliminar = (atleta: AtletaItem) => {
     setAtletaAEliminar(atleta);
     setDeleteModalVisible(true);
+  };
+
+  // FUNCIÓN DE REDIRECCIÓN A LA VISTA DE ESTADÍSTICAS DE MOTIVACIÓN
+  const irAEstadisticasAtleta = (atleta: AtletaItem) => {
+    router.push({
+      pathname: '/(panel)/estadisticas', // <-- Apuntando directo a estadisticas.tsx
+      params: {
+        atletaId: atleta.id,
+        atletaNombre: `${atleta.nombre} ${atleta.apellido}`,
+      },
+    });
   };
 
   const ejecutarEliminar = async (removerClub: boolean = false) => {
@@ -347,6 +359,26 @@ export default function AtletasView() {
                       style={[styles.actionBtnText, { color: colors.primary }]}
                     >
                       Expediente
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* BOTÓN DE ESTADÍSTICAS DE MOTIVACIÓN */}
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: colors.inputBg },
+                    ]}
+                    onPress={() => irAEstadisticasAtleta(item)}
+                  >
+                    <Ionicons
+                      name="stats-chart-outline"
+                      size={14}
+                      color="#10b981"
+                    />
+                    <Text
+                      style={[styles.actionBtnText, { color: "#10b981" }]}
+                    >
+                      Motivación
                     </Text>
                   </TouchableOpacity>
 

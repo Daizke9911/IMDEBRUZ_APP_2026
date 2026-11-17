@@ -1,4 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
+import { useTheme } from "@/context/ThemeContext";
+import { MotivacionService } from "@/services/motivacion.service";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -10,11 +15,6 @@ import {
   View,
 } from "react-native";
 import ConfettiCannon from "react-native-confetti-cannon";
-import { LinearGradient } from "expo-linear-gradient";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { MotivacionService } from "@/services/motivacion.service";
-import { useTheme } from "@/context/ThemeContext";
-import BackgroundWatermark from "@/components/ui/BackgroundWatermark";
 
 interface RegistroHistorial {
   id?: number;
@@ -33,6 +33,11 @@ interface ResumenEstadisticas {
 
 export default function EstadisticasAtletaScreen() {
   const { colors, isDark } = useTheme();
+  
+  // Capturamos el ID y el nombre que mandamos desde AtletasView
+  const params = useLocalSearchParams();
+  const atletaId = params.atletaId ? Number(params.atletaId) : null;
+  const atletaNombre = params.atletaNombre ? String(params.atletaNombre) : "Atleta";
 
   const [loading, setLoading] = useState(true);
   const [historial, setHistorial] = useState<RegistroHistorial[]>([]);
@@ -49,15 +54,15 @@ export default function EstadisticasAtletaScreen() {
   const confettiRef = useRef<any>(null);
 
   useEffect(() => {
-    cargarEstadisticas();
-  }, []);
+    if (atletaId) {
+      cargarEstadisticas(atletaId);
+    }
+  }, [atletaId]);
 
-  const cargarEstadisticas = async () => {
+  const cargarEstadisticas = async (idAtleta: number) => {
     try {
-      const personaId = await AsyncStorage.getItem("persona_id");
-
       const data = await MotivacionService.getEstadisticasAtleta({
-        persona_id: personaId ? parseInt(personaId, 10) : undefined,
+        persona_id: idAtleta,
       });
 
       setHistorial(data.historial || []);
@@ -290,7 +295,7 @@ export default function EstadisticasAtletaScreen() {
     } else {
       Alert.alert(
         "Racha actual",
-        `Llevas ${rachaDias} días seguidos registrando tu energía. ¡Te faltan pocos para la gran recompensa de los 10 días!`,
+        `Lleva ${rachaDias} días seguidos registrando su energía.`,
       );
     }
   };
@@ -302,7 +307,7 @@ export default function EstadisticasAtletaScreen() {
     setModalVisible(false);
     Alert.alert(
       "🎉 ¡Premio Desbloqueado!",
-      "Has abierto tu regalo con éxito. ¡Gracias por mantener tu constancia de acero!",
+      "Has abierto el regalo de constancia del atleta.",
     );
   };
 
@@ -326,10 +331,10 @@ export default function EstadisticasAtletaScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.title, { color: colors.text }]}>
-          Mi Rendimiento
+          Rendimiento de {atletaNombre}
         </Text>
         <Text style={[styles.subtitle, { color: colors.subtext }]}>
-          Historial de tus estados de ánimo y energía
+          Historial de estados de ánimo y energía del deportista
         </Text>
 
         <View
@@ -361,7 +366,7 @@ export default function EstadisticasAtletaScreen() {
 
           {ultimosReportes.length === 0 ? (
             <Text style={[styles.emptyTextGrafica, { color: colors.subtext }]}>
-              No hay suficientes datos para la gráfica.
+              No hay suficientes datos para la gráfica de este atleta.
             </Text>
           ) : (
             <View
@@ -436,8 +441,8 @@ export default function EstadisticasAtletaScreen() {
                         ? "#064e3b"
                         : "#d1fae5"
                       : isDark
-                        ? "#450a0a"
-                        : "#fecaca",
+                      ? "#450a0a"
+                      : "#fecaca",
                   },
                 ]}
               >
@@ -450,8 +455,8 @@ export default function EstadisticasAtletaScreen() {
                           ? "#6ee7b7"
                           : "#065f46"
                         : isDark
-                          ? "#fca5a5"
-                          : "#b91c1c",
+                        ? "#fca5a5"
+                        : "#b91c1c",
                     },
                   ]}
                 >
@@ -530,11 +535,10 @@ export default function EstadisticasAtletaScreen() {
                 { backgroundColor: colors.card, borderColor: colors.primary },
               ]}
             >
-              <Text style={styles.modalTitle}>¡Felicidades!</Text>
+              <Text style={styles.modalTitle}>¡Logro del Atleta!</Text>
               <Text style={styles.modalGiftEmoji}>🎁</Text>
               <Text style={[styles.modalSubtitle, { color: colors.text }]}>
-                Has alcanzado los 10 días de racha continua. Tu constancia de
-                acero es inspiradora. ¡Sigue así!
+                Este atleta ha alcanzado los 10 días de racha continua.
               </Text>
 
               <TouchableOpacity
@@ -548,7 +552,7 @@ export default function EstadisticasAtletaScreen() {
                 activeOpacity={0.8}
                 onPress={handleTocarRegalo}
               >
-                <Text style={styles.modalButtonText}>Toca! Toca!</Text>
+                <Text style={styles.modalButtonText}>Celebrar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -640,7 +644,7 @@ export default function EstadisticasAtletaScreen() {
 
         {historialFiltrado.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.subtext }]}>
-            No hay registros para este período.
+            No hay registros de motivación para este período.
           </Text>
         ) : (
           historialFiltrado.map((item, index) => {
